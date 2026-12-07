@@ -4428,6 +4428,309 @@ h1, h2, h3, h4, .trade-btn, .nav-btn, .mobile-nav-btn {
         [data-theme="light"] .apex-modal-header h3 {
             color: #0f172a !important;
         }
+
+        /* =====================================================================
+           UNIVERSAL MULTI-SCREEN ADAPTIVE UI ENGINE (320px -> 4K Ultra-Wide)
+           ===================================================================== */
+
+        /* 1. Fluid Container Widths & Prevent Horizontal Bleed Everywhere */
+        .page, .pages-wrapper, .main-content {
+            min-width: 0 !important;
+            max-width: 100% !important;
+        }
+        @media (min-width: 1500px) {
+            body.in-app .pages-wrapper > .page {
+                max-width: 1680px;
+                margin-left: auto;
+                margin-right: auto;
+            }
+        }
+
+        /* 2. Fluid Typography & Adaptive Number Scaling (No Clipping on $1B+) */
+        #portfolio-hero-balance {
+            font-size: clamp(1.75rem, 5vw, 3.25rem) !important;
+            line-height: 1.15 !important;
+            word-break: break-word !important;
+        }
+        #dash-networth {
+            font-size: clamp(1.7rem, 4.5vw, 2.75rem) !important;
+            line-height: 1.15 !important;
+        }
+        .current-price {
+            font-size: clamp(1.45rem, 3.5vw, 2.55rem) !important;
+        }
+        .global-stats-bar .g-stat span.value {
+            font-size: clamp(0.95rem, 2.2vw, 1.2rem) !important;
+        }
+
+        /* 3. Premium Range Slider (Leverage) & Input Ergonomics */
+        #leverage-slider {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(0, 210, 255, 0.45), rgba(59, 130, 246, 0.35));
+            outline: none;
+            cursor: pointer;
+        }
+        #leverage-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #00d2ff, #3b82f6);
+            border: 2px solid #ffffff;
+            box-shadow: 0 0 12px rgba(0, 210, 255, 0.7);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        #leverage-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+        }
+        .input-wrapper input {
+            background: rgba(8, 12, 22, 0.72) !important;
+            border: 1px solid rgba(148, 163, 184, 0.2) !important;
+            border-radius: 12px !important;
+            padding: 13px 54px 13px 14px !important;
+            font-size: clamp(1rem, 2.2vw, 1.18rem) !important;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease !important;
+        }
+        .input-wrapper input:focus {
+            border-color: #00d2ff !important;
+            box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.14) !important;
+        }
+        .input-wrapper .currency-suffix {
+            top: 50% !important;
+            transform: translateY(-50%) !important;
+            font-size: 0.78rem !important;
+            letter-spacing: 0.05em !important;
+        }
+
+        /* 4. Premium Card & Table Elevation across Portfolio, History, Academy */
+        .portfolio-hero-card {
+            background: linear-gradient(135deg, rgba(37, 99, 235, 0.18), rgba(15, 23, 42, 0.94)) !important;
+            border: 1px solid rgba(0, 210, 255, 0.28) !important;
+            padding: clamp(22px, 4vw, 40px) clamp(16px, 3vw, 32px) !important;
+            border-radius: 20px !important;
+        }
+        .large-portfolio-list {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)) !important;
+            gap: 16px !important;
+        }
+        .port-card, .h-card, .mc-card, .mc-video-card {
+            background: linear-gradient(160deg, rgba(17, 24, 39, 0.88), rgba(10, 14, 24, 0.96)) !important;
+            border: 1px solid rgba(148, 163, 184, 0.14) !important;
+            border-radius: 16px !important;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+        }
+        .port-card:hover, .mc-card:hover, .mc-video-card:hover {
+            border-color: rgba(0, 210, 255, 0.35) !important;
+            transform: translateY(-3px) !important;
+        }
+        .mc-header {
+            border-radius: 20px !important;
+            padding: clamp(20px, 4vw, 36px) !important;
+            gap: 20px !important;
+        }
+        .positions-table {
+            min-width: 620px;
+        }
+        .positions-col > div {
+            overflow-x: auto !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+
+        /* 5. Universal Modals & Auth Box Responsive Fit */
+        .apex-modal-overlay {
+            padding: clamp(10px, 3vw, 24px) !important;
+        }
+        .apex-modal-content, .auth-box, .login-box {
+            max-height: 88dvh !important;
+            overflow-y: auto !important;
+            overscroll-behavior: contain !important;
+            -webkit-overflow-scrolling: touch !important;
+        }
+
+        /* 6. Screen-by-Screen Breakpoints */
+
+        /* A. Large Desktop & 4K (>= 1440px) */
+        @media (min-width: 1440px) {
+            body.in-app .sidebar {
+                width: 260px !important;
+            }
+            body.in-app .trade-grid {
+                grid-template-columns: 270px minmax(560px, 1fr) 340px !important;
+                gap: 22px !important;
+            }
+            .chart-container {
+                height: clamp(440px, 54vh, 620px) !important;
+            }
+        }
+
+        /* B. Standard Laptops (1200px - 1439px) */
+        @media (min-width: 1200px) and (max-width: 1439px) {
+            body.in-app .sidebar {
+                width: 232px !important;
+            }
+            body.in-app .trade-grid {
+                grid-template-columns: 235px minmax(440px, 1fr) 305px !important;
+                gap: 16px !important;
+            }
+            .chart-container {
+                height: clamp(380px, 49vh, 520px) !important;
+            }
+        }
+
+        /* C. Tablets & Small Laptops (901px - 1199px) - Prevents crushed chart */
+        @media (min-width: 901px) and (max-width: 1199px) {
+            body.in-app .sidebar {
+                width: 205px !important;
+                padding: 16px 12px !important;
+            }
+            body.in-app .brand h1 {
+                font-size: 1.4rem !important;
+            }
+            body.in-app .trade-grid {
+                grid-template-columns: minmax(0, 1.45fr) 305px !important;
+                grid-template-rows: auto auto auto !important;
+                gap: 16px !important;
+            }
+            .chart-col { grid-column: 1 !important; grid-row: 1 !important; }
+            .panel-col { grid-column: 2 !important; grid-row: 1 !important; }
+            .positions-col { grid-column: 1 / span 2 !important; grid-row: 2 !important; }
+            .ob-col { grid-column: 1 / span 2 !important; grid-row: 3 !important; }
+            .chart-container {
+                height: clamp(360px, 46vh, 460px) !important;
+            }
+        }
+
+        /* D. Mobile & Phablets (<= 900px) */
+        @media (max-width: 900px) {
+            .chart-container {
+                height: clamp(280px, 42vh, 380px) !important;
+            }
+            .mc-header {
+                flex-direction: column !important;
+                align-items: flex-start !important;
+            }
+            .mc-progress-ring {
+                align-self: center !important;
+            }
+            .lp-hero {
+                padding: 56px 16px 40px !important;
+            }
+            .lp-cta-btn {
+                width: 100%;
+                max-width: 340px;
+            }
+        }
+
+        /* E. Ultra-Compact Phones (<= 420px - e.g. 320px/360px Android & iPhone SE) */
+        @media (max-width: 420px) {
+            .topbar {
+                height: 54px !important;
+                padding: 0 8px !important;
+            }
+            .topbar .page-title-display {
+                font-size: 0.94rem !important;
+            }
+            .topbar-icon-btn {
+                width: 30px !important;
+                height: 30px !important;
+                font-size: 0.78rem !important;
+                border-radius: 9px !important;
+            }
+            #topbar-install-btn {
+                height: 30px !important;
+                padding: 0 8px !important;
+                font-size: 0.72rem !important;
+                gap: 4px !important;
+            }
+            #topbar-install-btn span {
+                display: none !important;
+            }
+            .global-stats-bar {
+                padding: 8px 10px !important;
+                gap: 8px !important;
+            }
+            .global-stats-bar .g-stat {
+                min-width: 0 !important;
+                flex: 1 1 0 !important;
+                padding: 8px 10px !important;
+            }
+            .mobile-bottom-nav {
+                padding-left: 2px !important;
+                padding-right: 2px !important;
+            }
+            .mobile-nav-btn {
+                font-size: 1rem !important;
+                padding: 4px 1px !important;
+            }
+            .mobile-nav-btn span {
+                font-size: clamp(0.54rem, 2.3vw, 0.65rem) !important;
+            }
+            .lp-brand h1 {
+                font-size: 1.02rem !important;
+            }
+            .lp-install-btn span {
+                display: none !important;
+            }
+            .lp-login-btn {
+                padding: 7px 14px !important;
+                font-size: 0.8rem !important;
+            }
+            #pin-lock-screen > div:nth-child(2) {
+                padding: 28px 20px !important;
+                border-radius: 22px !important;
+            }
+            .premium-pin-btn {
+                width: 62px !important;
+                height: 62px !important;
+                font-size: 1.55rem !important;
+            }
+        }
+
+        /* F. Landscape Phone Mode */
+        @media (max-height: 500px) and (orientation: landscape) {
+            .topbar {
+                height: 48px !important;
+            }
+            .mobile-bottom-nav {
+                height: calc(50px + env(safe-area-inset-bottom, 0px)) !important;
+            }
+            .chart-container {
+                height: 250px !important;
+            }
+            .apex-modal-content {
+                max-height: 92dvh !important;
+                padding: 16px !important;
+            }
+        }
+
+        /* Light Mode Adaptive Card & Input Overrides */
+        [data-theme="light"] .port-card,
+        [data-theme="light"] .h-card,
+        [data-theme="light"] .mc-card,
+        [data-theme="light"] .mc-video-card,
+        [data-theme="light"] .portfolio-hero-card {
+            background: #ffffff !important;
+            border-color: rgba(15, 23, 42, 0.1) !important;
+            box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06) !important;
+            color: #0f172a !important;
+        }
+        [data-theme="light"] .hero-balance,
+        [data-theme="light"] .port-card .p-val {
+            color: #0f172a !important;
+            text-shadow: none !important;
+        }
+        [data-theme="light"] .input-wrapper input {
+            background: rgba(15, 23, 42, 0.04) !important;
+            border-color: rgba(15, 23, 42, 0.14) !important;
+            color: #0f172a !important;
+        }
     </style>
 
 </head>
@@ -4733,7 +5036,7 @@ h1, h2, h3, h4, .trade-btn, .nav-btn, .mobile-nav-btn {
         <!-- Phase 11: Testimonials & Contact Form -->
         <div style="max-width: 1200px; margin: 80px auto; padding: 0 20px;">
             <h2 style="text-align: center; margin-bottom: 40px; font-size: 2.5rem; color: var(--text-main);">Wall of Love</h2>
-            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; margin-bottom: 80px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 24px; margin-bottom: 80px;">
                 <!-- Testimonial 1 -->
                 <div class="glass-panel" style="padding: 25px;">
                     <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 15px;">
@@ -5196,7 +5499,7 @@ h1, h2, h3, h4, .trade-btn, .nav-btn, .mobile-nav-btn {
                     </div>
                 </div>
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; margin-bottom: 20px;">
+                <div class="apex-dash-grid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; margin-bottom: 20px;">
                     <!-- Phase 8: Dash Banners -->
                     <div style="grid-column: 1 / -1; display:flex; gap:15px; flex-wrap:wrap; margin-bottom:10px;">
                         <div class="glass-panel apex-promo-banner" style="flex:1; min-width:250px; background:linear-gradient(135deg, #ef4444, #b91c1c); display:flex; justify-content:space-between; align-items:center; cursor:pointer; padding:20px; transition:0.3s;" onclick="openCrashGame()">
@@ -5281,7 +5584,7 @@ h1, h2, h3, h4, .trade-btn, .nav-btn, .mobile-nav-btn {
                     <span style="font-size: 0.85rem; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 5px 10px; border-radius: 20px;"><i class="fas fa-circle" style="color: var(--color-up); font-size: 0.6rem; margin-right: 5px;"></i> CoinGecko API Connected</span>
                 </div>
                 
-                <div id="coingecko-widgets" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px;">
+                <div id="coingecko-widgets" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 18px;">
                     <!-- Populated by JS -->
                     <div class="panel" style="padding: 30px; text-align: center; color: var(--text-muted); font-weight: 600;"><i class="fas fa-circle-notch fa-spin" style="font-size: 2rem; color: var(--accent); margin-bottom: 15px; display: block;"></i> Fetching Global Markets...</div>
                 </div>

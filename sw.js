@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apextrade-pro-v2026-v21';
+const CACHE_NAME = 'apextrade-pro-v2026-v22';
 const urlsToCache = [
   './index.html',
   './manifest.json',
