@@ -4199,18 +4199,20 @@
             
             // --- Podium (Top 3) ---
             html += '<div class="podium-container">';
-            // Reorder for podium visually: Rank 2, Rank 1, Rank 3
+            // Reorder for podium visually on desktop: Rank 2, Rank 1, Rank 3 (CSS Grid promotes #1 to full top banner on mobile)
             const podiumIndices = [1, 0, 2];
             podiumIndices.forEach(i => {
                 if(i < allPlayers.length) {
                     const p = allPlayers[i];
                     let rankClass = i===0 ? 'rank-1' : (i===1 ? 'rank-2' : 'rank-3');
-                    let badge = i===0 ? '🥇' : (i===1 ? '🥈' : '🥉');
+                    let badge = i===0 ? '👑 🥇' : (i===1 ? '🥈' : '🥉');
+                    let rankLabel = i===0 ? '#1 Champion' : (i===1 ? 'Rank #2' : 'Rank #3');
                     html += `
                         <div class="podium-card ${rankClass} ${p.isUser ? 'is-user-podium' : ''}">
+                            <div class="podium-rank-pill">${rankLabel}</div>
                             <div class="podium-rank">${badge}</div>
                             <div class="podium-avatar">${p.name.charAt(0).toUpperCase()}</div>
-                            <div class="podium-name">${p.name}</div>
+                            <div class="podium-name" title="${p.name}">${p.name}</div>
                             <div class="podium-val">${formatMoney(p.nw)}</div>
                         </div>
                     `;
@@ -7218,31 +7220,31 @@
             </div>
 
             <!-- 3D Top-3 Podium Card Visualizer -->
-            <div style="display:flex; justify-content:center; align-items:flex-end; gap:12px; margin-bottom:24px;">
+            <div class="apex-modal-podium-grid" style="display:flex; justify-content:center; align-items:flex-end; gap:12px; margin-bottom:24px;">
                 
                 <!-- Rank #2 Podium (Silver) -->
-                <div style="flex:1; background:rgba(30,41,59,0.8); border:2px solid #94a3b8; border-radius:16px; padding:14px 10px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+                <div class="podium-m-2" style="flex:1; min-width:0; background:rgba(30,41,59,0.92); border:2px solid #94a3b8; border-radius:16px; padding:14px 10px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
                     <div style="font-size:1.8rem; margin-bottom:4px;">🥈</div>
-                    <div style="font-size:0.75rem; font-weight:800; color:#94a3b8;">RANK #2</div>
-                    <div style="font-size:0.85rem; font-weight:800; color:#fff; margin:4px 0;">Satoshi_N 🇺🇸</div>
+                    <div style="font-size:0.75rem; font-weight:800; color:#cbd5e1;">RANK #2</div>
+                    <div style="font-size:0.88rem; font-weight:800; color:#fff; margin:4px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Satoshi_N 🇺🇸</div>
                     <div style="font-size:0.9rem; font-weight:900; color:#10b981;">+$980,200</div>
                     <div style="font-size:0.7rem; color:#94a3b8;">Win Rate: 91.0%</div>
                 </div>
 
                 <!-- Rank #1 Podium (Gold Center Taller) -->
-                <div style="flex:1.1; background:linear-gradient(180deg,rgba(251,191,36,0.15),rgba(15,23,42,0.95)); border:2px solid #fbbf24; border-radius:18px; padding:18px 10px; text-align:center; box-shadow:0 0 30px rgba(251,191,36,0.3); transform:translateY(-10px);">
-                    <div style="font-size:2.2rem; margin-bottom:2px;">👑 🥇</div>
+                <div class="podium-m-1" style="flex:1.1; min-width:0; background:linear-gradient(180deg,rgba(251,191,36,0.22),rgba(15,23,42,0.96)); border:2px solid #fbbf24; border-radius:18px; padding:18px 12px; text-align:center; box-shadow:0 0 30px rgba(251,191,36,0.3); transform:translateY(-8px);">
+                    <div style="font-size:2.1rem; margin-bottom:2px;">👑 🥇</div>
                     <div style="font-size:0.75rem; font-weight:900; color:#fbbf24;">CHAMPION #1</div>
-                    <div style="font-size:0.95rem; font-weight:900; color:#fff; margin:4px 0;">Saurabh Apex 🇮🇳</div>
+                    <div style="font-size:0.98rem; font-weight:900; color:#fff; margin:4px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Saurabh Apex 🇮🇳</div>
                     <div style="font-size:1.1rem; font-weight:900; color:#10b981;">+$1,420,500</div>
                     <div style="font-size:0.75rem; color:#fbbf24; font-weight:700;">Win Rate: 94.2% 🚀</div>
                 </div>
 
                 <!-- Rank #3 Podium (Bronze) -->
-                <div style="flex:1; background:rgba(30,41,59,0.8); border:2px solid #b45309; border-radius:16px; padding:14px 10px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
+                <div class="podium-m-3" style="flex:1; min-width:0; background:rgba(30,41,59,0.92); border:2px solid #d97706; border-radius:16px; padding:14px 10px; text-align:center; box-shadow:0 10px 25px rgba(0,0,0,0.5);">
                     <div style="font-size:1.8rem; margin-bottom:4px;">🥉</div>
-                    <div style="font-size:0.75rem; font-weight:800; color:#b45309;">RANK #3</div>
-                    <div style="font-size:0.85rem; font-weight:800; color:#fff; margin:4px 0;">WhaleTrader 🇯🇵</div>
+                    <div style="font-size:0.75rem; font-weight:800; color:#fbbf24;">RANK #3</div>
+                    <div style="font-size:0.88rem; font-weight:800; color:#fff; margin:4px 0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">WhaleTrader 🇯🇵</div>
                     <div style="font-size:0.9rem; font-weight:900; color:#10b981;">+$750,400</div>
                     <div style="font-size:0.7rem; color:#94a3b8;">Win Rate: 88.5%</div>
                 </div>

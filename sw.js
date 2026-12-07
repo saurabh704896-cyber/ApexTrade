@@ -1,4 +1,4 @@
-const CACHE_NAME = 'apextrade-pro-v2026-v24';
+const CACHE_NAME = 'apextrade-pro-v2026-v25';
 const urlsToCache = [
   './index.html',
   './css/apex-theme.css',
