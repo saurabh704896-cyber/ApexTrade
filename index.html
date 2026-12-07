@@ -106,7 +106,7 @@
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
-    <script src="js/firebase-config.js"></script>
+    <script src="js/firebase-config.js?v=26"></script>
 
     <!-- GSAP for Animations -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
@@ -167,7 +167,7 @@
         :root { --bg-color: #080c14; --text-main: #f8fafc; --accent: #00d2ff; --color-up: #10b981; --color-down: #ef4444; }
         body { background-color: #080c14; color: #f8fafc; margin: 0; }
     </style>
-    <link rel="stylesheet" href="css/apex-theme.css">
+    <link rel="stylesheet" href="css/apex-theme.css?v=26">
 </head>
 
 <body>
@@ -4191,8 +4191,8 @@
             syncCloudLeaderboard(state.netWorth);
 
             // Mix bots, cloud players (if any), and user
-            const currentName = userName || "You";
-            let allPlayers = [...fakeBots, ...cloudLeaderboardCache, { name: currentName + ' (You)', nw: state.netWorth, isUser: true }];
+            const displayUserName = (userName && userName.toLowerCase() !== 'you') ? `${userName} (You)` : 'You';
+            let allPlayers = [...fakeBots, ...cloudLeaderboardCache, { name: displayUserName, nw: state.netWorth, isUser: true }];
             allPlayers.sort((a, b) => b.nw - a.nw); // Sort descending
 
             let html = '';
@@ -6781,14 +6781,7 @@
     <!-- Script Engines: Risk Calculator, Journal, Tape Reader, Pattern Quiz, Theme Engine -->
     
 
-    <!-- ========================================================================= -->
-    <!-- 🏝️ iOS DYNAMIC ISLAND LIVE ACTIVITY BANNER -->
-    <!-- ========================================================================= -->
-    <div id="apexLiveActivityBanner" style="position:fixed; top:8px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,0.92); border:1px solid rgba(0,210,255,0.4); border-radius:24px; padding:6px 16px; z-index:999999; display:flex; align-items:center; gap:10px; box-shadow:0 10px 25px rgba(0,0,0,0.8); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px);">
-        <div style="width:8px; height:8px; background:#10b981; border-radius:50%; animation:pulse 1.5s infinite;"></div>
-        <span style="font-size:0.75rem; color:#fff; font-weight:700;" id="liveActivityText">BTC/USDT LONG 20X | +$142.50 (+14.25%) 🚀</span>
-        <button onclick="document.getElementById('apexLiveActivityBanner').style.display='none'" style="background:none; border:none; color:#9ca3af; font-size:0.8rem; cursor:pointer;">&times;</button>
-    </div>
+    <!-- Live Activity Floating Banner permanently removed so it never blocks mobile/app text -->
 
     <!-- ========================================================================= -->
     <!-- 🖼️ FLOATING PICTURE-IN-PICTURE MINI CHART WIDGET -->
@@ -7536,7 +7529,7 @@
         }
     </style>
 
-    <script src="js/apex-engines.js" defer></script>
+    <script src="js/apex-engines.js?v=26" defer></script>
 
 </body>
 

@@ -1634,6 +1634,12 @@
         }
 
         /* Mobile & App Responsive Championship Podium (1st Full Top Banner, 2nd & 3rd Below) */
+        #page-leaderboard .glass-panel {
+            overflow-x: visible !important;
+        }
+        #apexLiveActivityBanner {
+            display: none !important;
+        }
         @media (max-width: 640px) {
             .podium-container {
                 display: grid !important;

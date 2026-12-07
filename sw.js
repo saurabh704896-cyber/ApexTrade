@@ -1,9 +1,9 @@
-const CACHE_NAME = 'apextrade-pro-v2026-v25';
+const CACHE_NAME = 'apextrade-pro-v2026-v26';
 const urlsToCache = [
   './index.html',
-  './css/apex-theme.css',
-  './js/apex-engines.js',
-  './js/firebase-config.js',
+  './css/apex-theme.css?v=26',
+  './js/apex-engines.js?v=26',
+  './js/firebase-config.js?v=26',
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',
@@ -24,41 +24,50 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('activate', event => {
-  // Take control of all open pages immediately
-  event.waitUntil(clients.claim());
-  
-  // Delete all old caches
   event.waitUntil(
-    caches.keys().then(cacheNames => {
-      return Promise.all(
-        cacheNames.map(cacheName => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    Promise.all([
+      clients.claim(),
+      caches.keys().then(cacheNames => {
+        return Promise.all(
+          cacheNames.map(cacheName => {
+            if (cacheName !== CACHE_NAME) {
+              console.log('Deleting old cache:', cacheName);
+              return caches.delete(cacheName);
+            }
+          })
+        );
+      })
+    ])
   );
 });
 
 self.addEventListener('fetch', event => {
-  // Network-First Strategy for index.html to ensure live updates
-  if (event.request.mode === 'navigate' || event.request.url.includes('index.html')) {
+  const reqUrl = event.request.url || '';
+  const isCodeAsset = event.request.mode === 'navigate' ||
+    reqUrl.includes('index.html') ||
+    reqUrl.includes('/css/') ||
+    reqUrl.includes('/js/') ||
+    reqUrl.includes('manifest.json');
+
+  // Network-First Strategy for HTML, CSS, JS, and Manifest so live & app UI updates immediately
+  if (isCodeAsset && event.request.method === 'GET') {
     event.respondWith(
-      fetch(event.request).catch(() => caches.match(event.request))
+      fetch(event.request)
+        .then(networkRes => {
+          if (networkRes && networkRes.status === 200) {
+            const copy = networkRes.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
+          }
+          return networkRes;
+        })
+        .catch(() => caches.match(event.request))
     );
     return;
   }
 
-  // Cache-First for other assets
+  // Cache-First for static image assets
   event.respondWith(
     caches.match(event.request)
-      .then(response => {
-        if (response) {
-          return response;
-        }
-        return fetch(event.request);
-      })
+      .then(response => response || fetch(event.request))
   );
 });
