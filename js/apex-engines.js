@@ -1144,10 +1144,63 @@ window.ApexGlobalRanking = {
             if (typeof window.syncLegacyCashDisplays === 'function') window.syncLegacyCashDisplays();
         });
 
-window.currentDeliveryChannel = 'whatsapp';
+window.currentDeliveryChannel = 'sms';
         window.activeVerificationOtp = null;
         window.activeRecipientTarget = '';
         window.otpTimerId = null;
+
+        // OTP Input Navigation & Paste Support
+        window.handleOtpInput = function(el, nextId) {
+            el.value = el.value.replace(/[^0-9]/g, '').slice(-1);
+            if (el.value && nextId) {
+                const nxt = document.getElementById(nextId);
+                if (nxt) nxt.focus();
+            }
+        };
+
+        window.handleOtpBackspace = function(el, prevId, ev) {
+            if (ev && ev.key === 'Backspace' && !el.value && prevId) {
+                const prev = document.getElementById(prevId);
+                if (prev) prev.focus();
+            }
+        };
+
+        window.startOtpCountdown = function() {
+            if (window.otpTimerId) clearInterval(window.otpTimerId);
+            let sec = 60;
+            const secEl = document.getElementById('otp-seconds');
+            const labelEl = document.getElementById('otp-timer-label');
+            const resendBtn = document.getElementById('btn-resend-otp');
+            if (labelEl) labelEl.style.display = 'inline';
+            if (resendBtn) resendBtn.style.display = 'none';
+            if (secEl) secEl.innerText = sec;
+
+            window.otpTimerId = setInterval(() => {
+                sec--;
+                if (secEl) secEl.innerText = sec;
+                if (sec <= 0) {
+                    clearInterval(window.otpTimerId);
+                    if (labelEl) labelEl.style.display = 'none';
+                    if (resendBtn) resendBtn.style.display = 'inline-block';
+                }
+            }, 1000);
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const wrap = document.getElementById('otp-digits-wrapper');
+            if (wrap) {
+                wrap.addEventListener('paste', (ev) => {
+                    const text = (ev.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+                    if (text.length === 6) {
+                        ev.preventDefault();
+                        for (let i = 0; i < 6; i++) {
+                            const inp = document.getElementById('otp-d' + (i + 1));
+                            if (inp) inp.value = text[i];
+                        }
+                    }
+                });
+            }
+        });
 
         // Realistic Notification Audio Chime (Web Audio API)
         function playRealisticChime() {
@@ -1156,8 +1209,8 @@ window.currentDeliveryChannel = 'whatsapp';
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
                 osc.type = 'sine';
-                osc.frequency.setValueAtTime(587.33, audioCtx.currentTime); // D5
-                osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1); // A5
+                osc.frequency.setValueAtTime(587.33, audioCtx.currentTime);
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime + 0.1);
                 gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
                 gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.5);
                 osc.connect(gain);
@@ -1167,42 +1220,23 @@ window.currentDeliveryChannel = 'whatsapp';
             } catch(e) {}
         }
 
-        // Switch channels: WhatsApp, SMS, Email, Password
+        // Switch channels: SMS, Email, WhatsApp
         window.switchDeliveryChannel = function(channel) {
             window.currentDeliveryChannel = channel;
-            
-            document.querySelectorAll('.auth-tab-btn').forEach(b => {
-                b.style.background = 'transparent';
-                b.style.color = '#94a3b8';
+            ['sms', 'email', 'wa'].forEach(idSuffix => {
+                const btn = document.getElementById('tab-auth-' + idSuffix);
+                if (btn) btn.classList.toggle('active', (idSuffix === 'wa' ? 'whatsapp' : idSuffix) === channel);
             });
-
-            const activeBtn = document.getElementById('tab-auth-' + (channel === 'whatsapp' ? 'wa' : channel));
-            if(activeBtn) {
-                if (channel === 'whatsapp') {
-                    activeBtn.style.background = '#25D366';
-                    activeBtn.style.color = '#000';
-                } else if (channel === 'sms') {
-                    activeBtn.style.background = '#0ea5e9';
-                    activeBtn.style.color = '#fff';
-                } else if (channel === 'email') {
-                    activeBtn.style.background = '#ea4335';
-                    activeBtn.style.color = '#fff';
-                } else {
-                    activeBtn.style.background = 'var(--accent, #00d2ff)';
-                    activeBtn.style.color = '#fff';
-                }
-            }
-
-            document.getElementById('auth-channel-whatsapp').style.display = (channel === 'whatsapp') ? 'block' : 'none';
-            document.getElementById('auth-channel-sms').style.display = (channel === 'sms') ? 'block' : 'none';
-            document.getElementById('auth-channel-email').style.display = (channel === 'email') ? 'block' : 'none';
-            document.getElementById('auth-channel-pwd').style.display = (channel === 'pwd') ? 'block' : 'none';
-            document.getElementById('auth-view-verify-otp').style.display = 'none';
-
-            if(typeof window.playHaptic === 'function') window.playHaptic('light');
+            const smsEl = document.getElementById('auth-channel-sms');
+            const emailEl = document.getElementById('auth-channel-email');
+            const waEl = document.getElementById('auth-channel-whatsapp');
+            if (smsEl) smsEl.style.display = (channel === 'sms') ? 'block' : 'none';
+            if (emailEl) emailEl.style.display = (channel === 'email') ? 'block' : 'none';
+            if (waEl) waEl.style.display = (channel === 'whatsapp') ? 'block' : 'none';
+            if (typeof window.playHaptic === 'function') window.playHaptic('light');
         };
 
-        // Realistic OTP Dispatch via WhatsApp, SMS or Email
+        // OTP Dispatch via SMS, Email, or WhatsApp
         window.sendRealisticOtp = function(channel) {
             let target = '';
             let channelName = '';
@@ -1239,24 +1273,17 @@ window.currentDeliveryChannel = 'whatsapp';
                     if(typeof showToast === 'function') showToast("Please enter a valid email address", "error");
                     return;
                 }
-                channelName = "Gmail";
+                channelName = "Email";
                 channelIcon = '<i class="fas fa-envelope"></i>';
                 badgeBg = 'rgba(234, 67, 53, 0.15)';
                 badgeColor = '#ea4335';
             }
 
             window.activeRecipientTarget = target;
-
-            // 1. Generate real random 6-digit OTP
             const code = Math.floor(100000 + Math.random() * 900000).toString();
             window.activeVerificationOtp = code;
 
-            // 2. Switch UI to Enter OTP View (without displaying the code in the form!)
-            document.getElementById('auth-channel-whatsapp').style.display = 'none';
-            document.getElementById('auth-channel-sms').style.display = 'none';
-            document.getElementById('auth-channel-email').style.display = 'none';
-            document.getElementById('auth-channel-pwd').style.display = 'none';
-            document.getElementById('auth-view-verify-otp').style.display = 'block';
+            if (typeof switchAuthView === 'function') switchAuthView('verify-otp');
 
             const badge = document.getElementById('otp-channel-badge');
             if (badge) {
@@ -1267,10 +1294,9 @@ window.currentDeliveryChannel = 'whatsapp';
 
             const targetDisplay = document.getElementById('otp-sent-target-display');
             if (targetDisplay) {
-                targetDisplay.innerText = "Check your " + channelName + " for code sent to: " + (channel !== 'email' ? '+91 ' : '') + target;
+                targetDisplay.innerText = "Code sent via " + channelName + " to " + (channel !== 'email' ? '+91 ' : '') + target;
             }
 
-            // Clear 6 digit inputs & focus first
             for (let i = 1; i <= 6; i++) {
                 const inp = document.getElementById('otp-d' + i);
                 if (inp) inp.value = '';
@@ -1278,46 +1304,19 @@ window.currentDeliveryChannel = 'whatsapp';
             const first = document.getElementById('otp-d1');
             if (first) first.focus();
 
-            // 3. Play realistic notification sound & vibration
             playRealisticChime();
             if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
-            // 4. Request Real Browser OS System Notification (shows in phone notification bar)
-            if ("Notification" in window) {
-                if (Notification.permission === "granted") {
+            if ("Notification" in window && Notification.permission === "granted") {
+                try {
                     new Notification(channelName + " • ApexTrade Pro", {
                         body: "Your verification code is " + code + ". Valid for 5 minutes.",
-                        icon: "assets/logo.png"
+                        icon: "assets/icon-192.png"
                     });
-                } else if (Notification.permission !== "denied") {
-                    Notification.requestPermission().then(perm => {
-                        if (perm === "granted") {
-                            new Notification(channelName + " • ApexTrade Pro", {
-                                body: "Your verification code is " + code + ". Valid for 5 minutes.",
-                                icon: "assets/logo.png"
-                            });
-                        }
-                    });
-                }
+                } catch(e){}
             }
 
-            // 5. Trigger Real WhatsApp Dispatch if WhatsApp selected
-            if (channel === 'whatsapp') {
-                const cleanNum = target.replace(/[^0-9]/g, '');
-                const waUrl = "https://api.whatsapp.com/send?phone=91" + cleanNum + "&text=" + encodeURIComponent("ApexTrade Pro Security Verification\n\nYour OTP code is: *" + code + "*\n\nValid for 5 minutes. Do not share this code with anyone.");
-                // Open WhatsApp in background tab
-                window.open(waUrl, '_blank');
-            } else if (channel === 'sms' && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
-                // On mobile, trigger sms link
-                const smsLink = document.createElement('a');
-                smsLink.href = "sms:" + target + "?body=" + encodeURIComponent("ApexTrade Pro Verification OTP: " + code);
-                smsLink.click();
-            }
-
-            // 6. Display the Realistic Smartphone Drop-down Notification Banner
             showPushBanner(channelName, channel, code);
-
-            // 7. Start 60-second countdown timer
             startOtpCountdown();
         };
 
@@ -1375,7 +1374,7 @@ window.currentDeliveryChannel = 'whatsapp';
         };
 
         window.resendGeneratedOtp = function() {
-            sendRealisticOtp(window.currentDeliveryChannel || 'whatsapp');
+            sendRealisticOtp(window.currentDeliveryChannel || 'sms');
         };
 
         window.verifyAndLoginOtp = function() {

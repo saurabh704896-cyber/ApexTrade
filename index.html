@@ -120,18 +120,30 @@
     
     
     <script>
-      // Production Progressive Web App (PWA) Service Worker Registration
+      // Production Progressive Web App (PWA) Service Worker Registration & Instant App Update Push
       if ('serviceWorker' in navigator) {
+        let refreshingApp = false;
+        navigator.serviceWorker.addEventListener('controllerchange', function() {
+          if (refreshingApp) return;
+          refreshingApp = true;
+          window.location.reload();
+        });
         window.addEventListener('load', function() {
-          navigator.serviceWorker.register('./sw.js')
+          navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
             .then(function(registration) {
               console.log('[ApexTrade PWA] Service Worker registered with scope:', registration.scope);
+              if (typeof registration.update === 'function') {
+                registration.update().catch(() => {});
+              }
               registration.onupdatefound = function() {
                 const installingWorker = registration.installing;
                 if (installingWorker) {
                   installingWorker.onstatechange = function() {
                     if (installingWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                      console.log('[ApexTrade PWA] New update available.');
+                      console.log('[ApexTrade PWA] New update available. Syncing app...');
+                      if (typeof showToast === 'function') {
+                        showToast('🚀 New ApexTrade Pro update applied!', 'success');
+                      }
                     }
                   };
                 }
@@ -561,108 +573,228 @@
             <p style="font-size: 0.9rem; border-top: 1px solid rgba(255,255,255,0.05); padding-top: 20px;">&copy; 2026 ApexTrade Pro. All rights reserved.</p>
         </footer>
     </div>
-    <!-- Login Screen Overlay -->
+    <!-- Login Screen Overlay (Standard Real-World Auth Flow) -->
     <div id="login-screen">
         <style>
-            .auth-box { background: var(--sidebar-bg); padding: 40px; border-radius: 20px; border: 1px solid var(--border-color); width: 90%; max-width: 450px; text-align: center; position: relative; box-shadow: 0 25px 50px rgba(0,0,0,0.5); backdrop-filter: blur(20px); transition: all 0.3s; margin: auto; }
-            .auth-title { font-size: 1.8rem; margin-bottom: 10px; font-weight: 700; color: var(--text-main); }
-            .auth-subtitle { color: var(--text-muted); margin-bottom: 25px; font-size: 0.95rem; }
-            .auth-input { width: 100%; padding: 15px; margin-bottom: 15px; background: rgba(0,0,0,0.2); border: 1px solid rgba(255,255,255,0.1); border-radius: 12px; color: var(--text-main); font-size: 1rem; transition: 0.3s; }
-            .auth-input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.2); }
-            .auth-btn { width: 100%; padding: 15px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-weight: 600; font-size: 1.1rem; cursor: pointer; transition: 0.3s; display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 15px; }
-            .auth-btn:hover { background: #2563eb; transform: translateY(-2px); box-shadow: 0 10px 20px rgba(37,99,235,0.3); }
-            .google-btn { background: #fff; color: #333; }
-            .google-btn:hover { background: #f8f9fa; box-shadow: 0 10px 20px rgba(255,255,255,0.1); }
-            .google-btn img { width: 20px; height: 20px; }
-            .auth-links { display: flex; justify-content: space-between; font-size: 0.9rem; color: var(--accent); margin-top: 15px; }
-            .auth-link { cursor: pointer; transition: 0.2s; }
-            .auth-link:hover { text-decoration: underline; color: #fff; }
-            .divider { display: flex; align-items: center; text-align: center; margin: 20px 0; color: var(--text-muted); font-size: 0.9rem; }
-            .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(255,255,255,0.1); }
-            .divider::before { margin-right: .25em; }
-            .divider::after { margin-left: .25em; }
-            .otp-container { display: flex; gap: 10px; justify-content: center; margin-bottom: 20px; }
-            .otp-input { width: 45px; height: 50px; text-align: center; font-size: 1.5rem; border-radius: 10px; border: 1px solid rgba(255,255,255,0.2); background: rgba(0,0,0,0.3); color: var(--text-main); }
-            .otp-input:focus { border-color: var(--accent); outline: none; }
+            .auth-box { background: linear-gradient(180deg, rgba(17, 24, 39, 0.98) 0%, rgba(10, 14, 26, 0.99) 100%); padding: clamp(24px, 4vw, 36px); border-radius: 22px; border: 1px solid rgba(148, 163, 184, 0.18); width: 92%; max-width: 430px; text-align: left; position: relative; box-shadow: 0 28px 64px rgba(0,0,0,0.75), inset 0 1px 0 rgba(255,255,255,0.08); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); transition: all 0.25s ease; margin: auto; }
+            .auth-header-brand { display: flex; flex-direction: column; align-items: center; text-align: center; margin-bottom: 18px; }
+            .auth-title { font-size: 1.55rem; margin-bottom: 4px; font-weight: 800; color: var(--text-main); letter-spacing: -0.02em; }
+            .auth-subtitle { color: var(--text-muted); margin-bottom: 0; font-size: 0.88rem; line-height: 1.4; }
+            .auth-mode-tabs { display: flex; background: rgba(0, 0, 0, 0.35); border: 1px solid rgba(148, 163, 184, 0.14); padding: 4px; border-radius: 12px; margin-bottom: 18px; gap: 4px; }
+            .auth-mode-tab { flex: 1; padding: 10px 12px; border: none; border-radius: 9px; font-weight: 700; font-size: 0.88rem; cursor: pointer; background: transparent; color: var(--text-muted); transition: all 0.2s ease; }
+            .auth-mode-tab.active { background: linear-gradient(135deg, #00d2ff, #2563eb); color: #fff; box-shadow: 0 4px 14px rgba(0, 210, 255, 0.28); }
+            .auth-field-group { margin-bottom: 14px; }
+            .auth-field-label { display: block; font-size: 0.78rem; font-weight: 600; color: #cbd5e1; margin-bottom: 6px; letter-spacing: 0.02em; }
+            .auth-input-wrap { position: relative; display: flex; align-items: center; }
+            .auth-input { width: 100%; padding: 12px 14px; margin-bottom: 0; background: rgba(6, 10, 19, 0.75); border: 1px solid rgba(148, 163, 184, 0.2); border-radius: 11px; color: var(--text-main); font-size: 0.95rem; transition: border-color 0.2s, box-shadow 0.2s; outline: none; }
+            .auth-input:focus { border-color: #00d2ff; box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.15); }
+            .auth-input-wrap .auth-input { padding-right: 42px; }
+            .auth-eye-btn { position: absolute; right: 10px; background: none; border: none; color: var(--text-muted); cursor: pointer; padding: 6px; font-size: 0.95rem; display: flex; align-items: center; justify-content: center; }
+            .auth-eye-btn:hover { color: #fff; }
+            .auth-error-banner { display: none; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; padding: 10px 12px; border-radius: 10px; font-size: 0.82rem; font-weight: 600; margin-bottom: 14px; align-items: center; gap: 8px; }
+            .auth-error-banner.visible { display: flex; }
+            .auth-row-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.83rem; margin-bottom: 16px; gap: 8px; }
+            .auth-remember-label { display: inline-flex; align-items: center; gap: 7px; color: var(--text-muted); cursor: pointer; user-select: none; }
+            .auth-remember-label input { width: 15px; height: 15px; accent-color: #00d2ff; cursor: pointer; -webkit-appearance: checkbox; appearance: auto; }
+            .auth-btn { width: 100%; padding: 13px 16px; background: linear-gradient(135deg, #00d2ff, #2563eb); color: #fff; border: none; border-radius: 11px; font-weight: 700; font-size: 0.98rem; cursor: pointer; transition: all 0.2s ease; display: flex; align-items: center; justify-content: center; gap: 9px; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(0, 210, 255, 0.22); }
+            .auth-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+            .auth-btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+            .google-btn { background: #ffffff; color: #1e293b; border: 1px solid rgba(148, 163, 184, 0.3); box-shadow: 0 4px 12px rgba(0,0,0,0.18); }
+            .google-btn:hover { background: #f1f5f9; filter: none; }
+            .google-btn img { width: 18px; height: 18px; }
+            .otp-alt-btn { background: rgba(255, 255, 255, 0.05); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.2); box-shadow: none; font-size: 0.9rem; }
+            .otp-alt-btn:hover { background: rgba(255, 255, 255, 0.09); color: #fff; }
+            .auth-links { display: flex; justify-content: center; font-size: 0.85rem; color: var(--text-muted); margin-top: 8px; gap: 6px; }
+            .auth-link { cursor: pointer; color: #38bdf8; font-weight: 600; transition: 0.2s; }
+            .auth-link:hover { text-decoration: underline; color: #7dd3fc; }
+            .divider { display: flex; align-items: center; text-align: center; margin: 16px 0; color: var(--text-muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; }
+            .divider::before, .divider::after { content: ''; flex: 1; border-bottom: 1px solid rgba(148, 163, 184, 0.16); }
+            .divider::before { margin-right: 12px; }
+            .divider::after { margin-left: 12px; }
+            .pwd-strength-wrap { margin-top: 7px; display: flex; align-items: center; gap: 8px; }
+            .pwd-strength-bar { flex: 1; height: 5px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+            .pwd-strength-fill { height: 100%; width: 0%; transition: width 0.25s ease, background 0.25s ease; border-radius: 999px; }
+            .pwd-strength-text { font-size: 0.72rem; font-weight: 700; min-width: 48px; text-align: right; color: var(--text-muted); }
+            .otp-container { display: flex; gap: 8px; justify-content: center; margin-bottom: 18px; }
+            .otp-input { width: 44px; height: 50px; text-align: center; font-size: 1.35rem; font-weight: 800; border-radius: 10px; border: 1px solid rgba(148, 163, 184, 0.25); background: rgba(0,0,0,0.35); color: var(--text-main); }
+            .otp-input:focus { border-color: #00d2ff; outline: none; box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.15); }
+            [data-theme="light"] .auth-box { background: #ffffff !important; border-color: rgba(15, 23, 42, 0.12) !important; color: #0f172a !important; }
+            [data-theme="light"] .auth-field-label { color: #334155 !important; }
+            [data-theme="light"] .auth-input { background: #f8fafc !important; border-color: rgba(15, 23, 42, 0.16) !important; color: #0f172a !important; }
+            [data-theme="light"] .otp-alt-btn { background: #f1f5f9 !important; color: #0f172a !important; }
         </style>
         
         <div class="auth-box" id="auth-box-login">
-            <button class="close-video" style="top: 15px; right: 15px;" onclick="closeLoginModal()"><i class="fas fa-times"></i></button>
-            <img src="assets/logo.png" class="spinning-logo" style="width: 52px; height: 52px; margin-bottom: 10px;" alt="Logo">
-            
-            <!-- Real Delivery Channel Selector Tabs -->
-            <div class="auth-nav-tabs" style="display:flex; background:rgba(0,0,0,0.35); padding:4px; border-radius:12px; margin-bottom:18px; gap:4px;">
-                <button type="button" class="auth-tab-btn active" id="tab-auth-wa" onclick="switchDeliveryChannel('whatsapp')" style="flex:1; padding:9px 2px; border:none; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer; background:#25D366; color:#000; transition:0.2s;"><i class="fab fa-whatsapp"></i> WhatsApp</button>
-                <button type="button" class="auth-tab-btn" id="tab-auth-sms" onclick="switchDeliveryChannel('sms')" style="flex:1; padding:9px 2px; border:none; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer; background:transparent; color:#94a3b8; transition:0.2s;"><i class="fas fa-comment-dots"></i> Messages</button>
-                <button type="button" class="auth-tab-btn" id="tab-auth-email" onclick="switchDeliveryChannel('email')" style="flex:1; padding:9px 2px; border:none; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer; background:transparent; color:#94a3b8; transition:0.2s;"><i class="fas fa-envelope"></i> Email</button>
-                <button type="button" class="auth-tab-btn" id="tab-auth-pwd" onclick="switchDeliveryChannel('pwd')" style="flex:1; padding:9px 2px; border:none; border-radius:8px; font-weight:700; font-size:0.78rem; cursor:pointer; background:transparent; color:#94a3b8; transition:0.2s;"><i class="fas fa-key"></i> Pass</button>
+            <button class="close-video" style="top: 14px; right: 14px;" onclick="closeLoginModal()" aria-label="Close login modal"><i class="fas fa-times"></i></button>
+
+            <div class="auth-header-brand">
+                <img src="assets/icon-192.png" style="width: 48px; height: 48px; border-radius: 12px; margin-bottom: 10px; border: 1px solid rgba(0, 210, 255, 0.4); box-shadow: 0 4px 16px rgba(0,210,255,0.25);" alt="ApexTrade Logo">
+                <h1 class="auth-title" id="auth-modal-heading">Welcome back</h1>
+                <p class="auth-subtitle" id="auth-modal-subheading">Sign in to access your ApexTrade Pro portfolio</p>
             </div>
 
-            <!-- CHANNEL: WHATSAPP OTP (DEFAULT) -->
-            <div id="auth-channel-whatsapp">
-                <h1 class="auth-title">WhatsApp Verification</h1>
-                <p class="auth-subtitle">We will deliver your 6-digit login code directly to your WhatsApp.</p>
-                <div style="display:flex; gap:8px; margin-bottom:15px;">
-                    <div style="padding:14px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:12px; font-weight:700; color:#fff; display:flex; align-items:center; font-size:0.95rem;">+91</div>
-                    <input type="tel" id="wa-phone-input" class="auth-input" placeholder="10-digit WhatsApp number" maxlength="10" style="margin-bottom:0; flex:1;" onkeypress="return event.charCode >= 48 && event.charCode <= 57">
-                </div>
-                <button class="auth-btn" onclick="sendRealisticOtp('whatsapp')" style="background:linear-gradient(135deg, #25D366, #128C7E); color:#fff; font-weight:800; font-size:1.05rem;">
-                    <i class="fab fa-whatsapp"></i> Get Code on WhatsApp
-                </button>
-                <div class="divider">OR</div>
-                <button class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Continue with Google</button>
+            <!-- Sign In / Sign Up Switcher -->
+            <div class="auth-mode-tabs" id="auth-mode-tabs">
+                <button type="button" class="auth-mode-tab active" id="auth-tab-login" onclick="switchAuthView('login')">Sign In</button>
+                <button type="button" class="auth-mode-tab" id="auth-tab-signup" onclick="switchAuthView('signup')">Create Account</button>
             </div>
 
-            <!-- CHANNEL: SMS MESSAGES OTP -->
-            <div id="auth-channel-sms" style="display:none;">
-                <h1 class="auth-title">SMS / Messages OTP</h1>
-                <p class="auth-subtitle">We will deliver a secure verification SMS code to your phone messages.</p>
-                <div style="display:flex; gap:8px; margin-bottom:15px;">
-                    <div style="padding:14px; background:rgba(0,0,0,0.3); border:1px solid rgba(255,255,255,0.12); border-radius:12px; font-weight:700; color:#fff; display:flex; align-items:center; font-size:0.95rem;">+91</div>
-                    <input type="tel" id="sms-phone-input" class="auth-input" placeholder="10-digit Mobile number" maxlength="10" style="margin-bottom:0; flex:1;" onkeypress="return event.charCode >= 48 && event.charCode <= 57">
-                </div>
-                <button class="auth-btn" onclick="sendRealisticOtp('sms')" style="background:linear-gradient(135deg, #0ea5e9, #0284c7); color:#fff; font-weight:800; font-size:1.05rem;">
-                    <i class="fas fa-sms"></i> Get Code via SMS
-                </button>
-                <div class="divider">OR</div>
-                <button class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Continue with Google</button>
-            </div>
+            <!-- VIEW: SIGN IN (Real Website Email & Password Flow) -->
+            <div id="auth-view-login">
+                <div class="auth-error-banner" id="auth-login-error"><i class="fas fa-exclamation-circle"></i><span></span></div>
+                <form onsubmit="authEmailLogin(event)" novalidate>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="login-email">Email Address</label>
+                        <input type="email" id="login-email" class="auth-input" placeholder="name@example.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="login-pwd">Password</label>
+                        <div class="auth-input-wrap">
+                            <input type="password" id="login-pwd" class="auth-input" placeholder="Enter your password" autocomplete="current-password" required>
+                            <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('login-pwd', this)" aria-label="Show or hide password"><i class="fas fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <div class="auth-row-meta">
+                        <label class="auth-remember-label"><input type="checkbox" id="login-remember" checked> Remember me</label>
+                        <span class="auth-link" onclick="switchAuthView('forgot')">Forgot password?</span>
+                    </div>
+                    <button type="submit" class="auth-btn" id="login-submit-btn"><i class="fas fa-sign-in-alt"></i> Sign In</button>
+                </form>
 
-            <!-- CHANNEL: EMAIL OTP -->
-            <div id="auth-channel-email" style="display:none;">
-                <h1 class="auth-title">Email Verification</h1>
-                <p class="auth-subtitle">We will deliver your 6-digit login code directly to your email inbox.</p>
-                <input type="email" id="email-addr-input" class="auth-input" placeholder="Enter your email address (e.g. you@gmail.com)" required>
-                <button class="auth-btn" onclick="sendRealisticOtp('email')" style="background:linear-gradient(135deg, #ea4335, #c5221f); color:#fff; font-weight:800; font-size:1.05rem;">
-                    <i class="fas fa-envelope"></i> Get Code on Email
-                </button>
-                <div class="divider">OR</div>
-                <button class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Continue with Google</button>
-            </div>
+                <div class="divider">or continue with</div>
+                <button type="button" class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Continue with Google</button>
+                <button type="button" class="auth-btn otp-alt-btn" onclick="switchAuthView('otp-request')"><i class="fas fa-mobile-alt" style="color:#00d2ff;"></i> Sign in with 6-Digit OTP</button>
 
-            <!-- CHANNEL: PASSWORD -->
-            <div id="auth-channel-pwd" style="display:none;">
-                <h1 class="auth-title">Password Login</h1>
-                <p class="auth-subtitle">Login with your registered account password.</p>
-                <input type="email" id="login-email" class="auth-input" placeholder="Email Address" required>
-                <input type="password" id="login-pwd" class="auth-input" placeholder="Password" required>
-                <button class="auth-btn" onclick="authEmailLogin()">Login</button>
                 <div class="auth-links">
-                    <span class="auth-link" onclick="switchAuthView('forgot')">Forgot Password?</span>
-                    <span class="auth-link" onclick="switchAuthView('signup')">Create Account</span>
+                    <span>New to ApexTrade?</span>
+                    <span class="auth-link" onclick="switchAuthView('signup')">Create an account</span>
                 </div>
             </div>
 
-            <!-- VIEW: ENTER 6-DIGIT OTP (NO CODE SPOILERS - USER ENTERS WHAT THEY RECEIVED) -->
-            <div id="auth-view-verify-otp" style="display:none;">
-                <div id="otp-channel-badge" style="display:inline-flex; align-items:center; gap:6px; background:rgba(37, 211, 102, 0.15); color:#25D366; padding:4px 12px; border-radius:20px; font-size:0.8rem; font-weight:700; margin-bottom:10px;">
-                    <i class="fab fa-whatsapp"></i> Code Sent via WhatsApp
-                </div>
-                <h1 class="auth-title">Enter Verification Code</h1>
-                <p class="auth-subtitle" id="otp-sent-target-display" style="font-size:0.9rem; margin-bottom:20px;">Check your device notifications, messages, or inbox.</p>
+            <!-- VIEW: CREATE ACCOUNT (SIGN UP) -->
+            <div id="auth-view-signup" style="display: none;">
+                <div class="auth-error-banner" id="auth-signup-error"><i class="fas fa-exclamation-circle"></i><span></span></div>
+                <form onsubmit="authEmailSignup(event)" novalidate>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="signup-name">Full Name</label>
+                        <input type="text" id="signup-name" class="auth-input" placeholder="Saurabh Kumar" autocomplete="name" required>
+                    </div>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="signup-email">Email Address</label>
+                        <input type="email" id="signup-email" class="auth-input" placeholder="name@example.com" autocomplete="email" required>
+                    </div>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="signup-pwd">Password (min 6 characters)</label>
+                        <div class="auth-input-wrap">
+                            <input type="password" id="signup-pwd" class="auth-input" placeholder="Create a strong password" autocomplete="new-password" minlength="6" oninput="updatePasswordStrength(this.value)" required>
+                            <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('signup-pwd', this)" aria-label="Show or hide password"><i class="fas fa-eye"></i></button>
+                        </div>
+                        <div class="pwd-strength-wrap">
+                            <div class="pwd-strength-bar"><div class="pwd-strength-fill" id="pwd-strength-fill"></div></div>
+                            <span class="pwd-strength-text" id="pwd-strength-text"></span>
+                        </div>
+                    </div>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="signup-pwd-confirm">Confirm Password</label>
+                        <div class="auth-input-wrap">
+                            <input type="password" id="signup-pwd-confirm" class="auth-input" placeholder="Re-enter password" autocomplete="new-password" required>
+                            <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('signup-pwd-confirm', this)" aria-label="Show or hide confirm password"><i class="fas fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <button type="submit" class="auth-btn" id="signup-submit-btn"><i class="fas fa-user-plus"></i> Create Account</button>
+                </form>
 
-                <div class="otp-container" id="otp-digits-wrapper" style="display:flex; gap:8px; justify-content:center; margin-bottom:25px;">
-                    <input type="text" class="otp-input" id="otp-d1" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, 'otp-d2', '')" onkeydown="handleOtpBackspace(this, '', event)" autofocus>
+                <div class="divider">or</div>
+                <button type="button" class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Sign up with Google</button>
+
+                <div class="auth-links">
+                    <span>Already have an account?</span>
+                    <span class="auth-link" onclick="switchAuthView('login')">Sign in</span>
+                </div>
+            </div>
+
+            <!-- VIEW: FORGOT PASSWORD -->
+            <div id="auth-view-forgot" style="display: none;">
+                <div class="auth-error-banner" id="auth-forgot-error"><i class="fas fa-exclamation-circle"></i><span></span></div>
+                <div id="forgot-step-email">
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="forgot-email">Registered Email Address</label>
+                        <input type="email" id="forgot-email" class="auth-input" placeholder="name@example.com" autocomplete="email" required>
+                    </div>
+                    <button type="button" class="auth-btn" onclick="authForgotPassword()"><i class="fas fa-paper-plane"></i> Send Reset Code</button>
+                </div>
+                <div id="forgot-step-reset" style="display:none;">
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="forgot-code">6-Digit Verification Code</label>
+                        <input type="text" id="forgot-code" class="auth-input" maxlength="6" inputmode="numeric" placeholder="Enter 6-digit code">
+                    </div>
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="forgot-new-pwd">New Password</label>
+                        <div class="auth-input-wrap">
+                            <input type="password" id="forgot-new-pwd" class="auth-input" placeholder="Min 6 characters" minlength="6">
+                            <button type="button" class="auth-eye-btn" onclick="togglePasswordVisibility('forgot-new-pwd', this)"><i class="fas fa-eye"></i></button>
+                        </div>
+                    </div>
+                    <button type="button" class="auth-btn" onclick="completePasswordReset()"><i class="fas fa-key"></i> Update Password</button>
+                </div>
+                <div class="auth-links" style="margin-top: 14px;">
+                    <span class="auth-link" onclick="switchAuthView('login')"><i class="fas fa-arrow-left"></i> Back to Sign In</span>
+                </div>
+            </div>
+
+            <!-- VIEW: REQUEST OTP (PHONE OR EMAIL) -->
+            <div id="auth-view-otp-request" style="display: none;">
+                <div class="auth-error-banner" id="auth-otp-error"><i class="fas fa-exclamation-circle"></i><span></span></div>
+                <div class="auth-mode-tabs" style="margin-bottom: 14px;">
+                    <button type="button" class="auth-mode-tab active" id="tab-auth-sms" onclick="switchDeliveryChannel('sms')"><i class="fas fa-comment-dots"></i> Mobile OTP</button>
+                    <button type="button" class="auth-mode-tab" id="tab-auth-email" onclick="switchDeliveryChannel('email')"><i class="fas fa-envelope"></i> Email OTP</button>
+                    <button type="button" class="auth-mode-tab" id="tab-auth-wa" onclick="switchDeliveryChannel('whatsapp')"><i class="fab fa-whatsapp"></i> WhatsApp</button>
+                </div>
+
+                <div id="auth-channel-sms">
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="sms-phone-input">Mobile Number</label>
+                        <div style="display:flex; gap:8px;">
+                            <div style="padding:12px 14px; background:rgba(0,0,0,0.35); border:1px solid rgba(148,163,184,0.2); border-radius:11px; font-weight:700; color:#fff; display:flex; align-items:center; font-size:0.9rem;">+91</div>
+                            <input type="tel" id="sms-phone-input" class="auth-input" placeholder="10-digit mobile number" maxlength="10" style="flex:1;" inputmode="numeric">
+                        </div>
+                    </div>
+                    <button type="button" class="auth-btn" onclick="sendRealisticOtp('sms')"><i class="fas fa-sms"></i> Send OTP Code</button>
+                </div>
+
+                <div id="auth-channel-email" style="display:none;">
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="email-addr-input">Email Address</label>
+                        <input type="email" id="email-addr-input" class="auth-input" placeholder="name@example.com">
+                    </div>
+                    <button type="button" class="auth-btn" onclick="sendRealisticOtp('email')"><i class="fas fa-envelope"></i> Send Email OTP</button>
+                </div>
+
+                <div id="auth-channel-whatsapp" style="display:none;">
+                    <div class="auth-field-group">
+                        <label class="auth-field-label" for="wa-phone-input">WhatsApp Number</label>
+                        <div style="display:flex; gap:8px;">
+                            <div style="padding:12px 14px; background:rgba(0,0,0,0.35); border:1px solid rgba(148,163,184,0.2); border-radius:11px; font-weight:700; color:#fff; display:flex; align-items:center; font-size:0.9rem;">+91</div>
+                            <input type="tel" id="wa-phone-input" class="auth-input" placeholder="10-digit WhatsApp number" maxlength="10" style="flex:1;" inputmode="numeric">
+                        </div>
+                    </div>
+                    <button type="button" class="auth-btn" onclick="sendRealisticOtp('whatsapp')" style="background:linear-gradient(135deg, #25D366, #128C7E);"><i class="fab fa-whatsapp"></i> Send Code on WhatsApp</button>
+                </div>
+
+                <div class="auth-links" style="margin-top: 14px;">
+                    <span class="auth-link" onclick="switchAuthView('login')"><i class="fas fa-arrow-left"></i> Back to Password Sign In</span>
+                </div>
+            </div>
+
+            <!-- VIEW: VERIFY 6-DIGIT OTP -->
+            <div id="auth-view-verify-otp" style="display:none; text-align:center;">
+                <div id="otp-channel-badge" style="display:inline-flex; align-items:center; gap:6px; background:rgba(0, 210, 255, 0.14); color:#00d2ff; padding:5px 12px; border-radius:999px; font-size:0.78rem; font-weight:700; margin-bottom:12px;">
+                    <i class="fas fa-shield-alt"></i> Verification Code Sent
+                </div>
+                <p class="auth-subtitle" id="otp-sent-target-display" style="margin-bottom:18px;">Enter the 6-digit verification code.</p>
+
+                <div class="otp-container" id="otp-digits-wrapper">
+                    <input type="text" class="otp-input" id="otp-d1" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, 'otp-d2', '')" onkeydown="handleOtpBackspace(this, '', event)">
                     <input type="text" class="otp-input" id="otp-d2" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, 'otp-d3', 'otp-d1')" onkeydown="handleOtpBackspace(this, 'otp-d1', event)">
                     <input type="text" class="otp-input" id="otp-d3" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, 'otp-d4', 'otp-d2')" onkeydown="handleOtpBackspace(this, 'otp-d2', event)">
                     <input type="text" class="otp-input" id="otp-d4" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, 'otp-d5', 'otp-d3')" onkeydown="handleOtpBackspace(this, 'otp-d3', event)">
@@ -670,100 +802,17 @@
                     <input type="text" class="otp-input" id="otp-d6" maxlength="1" inputmode="numeric" oninput="handleOtpInput(this, '', 'otp-d5')" onkeydown="handleOtpBackspace(this, 'otp-d5', event)">
                 </div>
 
-                <button class="auth-btn" onclick="verifyAndLoginOtp()" style="background:linear-gradient(135deg, #10b981, #059669); color:#fff; font-weight:800; font-size:1.05rem; padding:16px;">
-                    <i class="fas fa-check-circle"></i> Verify Code & Login
-                </button>
+                <button type="button" class="auth-btn" onclick="verifyAndLoginOtp()" style="background:linear-gradient(135deg, #10b981, #059669);"><i class="fas fa-check-circle"></i> Verify &amp; Sign In</button>
 
-                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px; font-size:0.85rem;">
-                    <span id="otp-timer-label" style="color:#94a3b8;">Didn't get code? Resend in <b id="otp-seconds">60</b>s</span>
-                    <button type="button" id="btn-resend-otp" onclick="resendGeneratedOtp()" style="background:none; border:none; color:var(--accent); font-weight:700; cursor:pointer; display:none;">Resend OTP</button>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px; font-size:0.82rem;">
+                    <span id="otp-timer-label" style="color:var(--text-muted);">Resend code in <b id="otp-seconds">60</b>s</span>
+                    <button type="button" id="btn-resend-otp" onclick="resendGeneratedOtp()" style="background:none; border:none; color:#38bdf8; font-weight:700; cursor:pointer; display:none;">Resend OTP</button>
                 </div>
 
-                <div style="margin-top:15px; text-align:center;">
-                    <span class="auth-link" onclick="switchDeliveryChannel(window.currentDeliveryChannel || 'whatsapp')" style="font-size:0.85rem;"><i class="fas fa-arrow-left"></i> Change Number / Channel</span>
-                </div>
-            </div></div>
-
-            <div id="auth-view-signup" style="display: none;">
-                <h1 class="auth-title">Create Account</h1>
-                <p class="auth-subtitle">Join the ultimate trading simulator.</p>
-                <button class="auth-btn google-btn" onclick="authGoogle()"><img src="https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg" alt="G"> Signup with Google</button>
-                <div class="divider">OR</div>
-                <input type="text" id="signup-name" class="auth-input" placeholder="Full Name" required>
-                <input type="email" id="signup-email" class="auth-input" placeholder="Email Address" required>
-                <input type="password" id="signup-pwd" class="auth-input" placeholder="Password" required>
-                <button class="auth-btn" onclick="authEmailSignup()">Sign Up</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span style="color:var(--text-muted)">Already have an account? </span>&nbsp;<span class="auth-link" onclick="switchAuthView('login')">Login</span>
+                <div class="auth-links" style="margin-top: 14px;">
+                    <span class="auth-link" onclick="switchAuthView('otp-request')"><i class="fas fa-arrow-left"></i> Change Number / Email</span>
                 </div>
             </div>
-
-            <div id="auth-view-forgot" style="display: none;">
-                <h1 class="auth-title">Reset Password</h1>
-                <p class="auth-subtitle">Enter your email to receive a reset link.</p>
-                <input type="email" id="forgot-email" class="auth-input" placeholder="Email Address" required>
-                <button class="auth-btn" onclick="authForgotPassword()">Send Reset Link</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span class="auth-link" onclick="switchAuthView('login')"><i class="fas fa-arrow-left"></i> Back to Login</span>
-                </div>
-            </div>
-
-            
-            <div id="auth-view-emailotp" style="display: none;">
-                <h1 class="auth-title">Email OTP</h1>
-                <p class="auth-subtitle">We will send a 6-digit code to your email.</p>
-                <input type="email" id="email-otp-id" class="auth-input" placeholder="Enter Email Address" required>
-                <button class="auth-btn" id="btn-send-email-otp" onclick="authSendEmailOTP()">Send OTP</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span class="auth-link" onclick="switchAuthView('login')"><i class="fas fa-arrow-left"></i> Back</span>
-                </div>
-            </div>
-
-            <div id="auth-view-verify-emailotp" style="display: none;">
-                <h1 class="auth-title">Enter Email OTP</h1>
-                <p class="auth-subtitle">Enter the 6-digit code sent to your email.</p>
-                <div class="otp-container" id="email-otp-inputs">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                </div>
-                <button class="auth-btn" onclick="authVerifyEmailOTP()">Verify & Login</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span class="auth-link" onclick="switchAuthView('emailotp')">Change Email</span>
-                </div>
-            </div>
-
-            <div id="auth-view-phone" style="display: none;">
-                <h1 class="auth-title">Phone Login</h1>
-                <p class="auth-subtitle">We will send you an OTP.</p>
-                <input type="tel" id="phone-number" class="auth-input" placeholder="+1 234 567 8900" required>
-                <div id="recaptcha-container" style="margin-bottom:15px;"></div>
-                <button class="auth-btn" onclick="authSendOTP()">Send OTP</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span class="auth-link" onclick="switchAuthView('login')"><i class="fas fa-arrow-left"></i> Back to Email</span>
-                </div>
-            </div>
-
-            <div id="auth-view-otp" style="display: none;">
-                <h1 class="auth-title">Enter OTP</h1>
-                <p class="auth-subtitle">Enter the 6-digit code sent to you.</p>
-                <div class="otp-container">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                    <input type="text" class="otp-input" maxlength="1" onkeyup="moveToNext(this, event)">
-                </div>
-                <button class="auth-btn" onclick="authVerifyOTP()">Verify & Login</button>
-                <div class="auth-links" style="justify-content: center;">
-                    <span class="auth-link" onclick="switchAuthView('phone')">Change Number</span>
-                </div>
-            </div>
-
         </div>
     </div>
 
@@ -3220,15 +3269,10 @@
         document.addEventListener('fullscreenchange', updateFullscreenIcon);
         document.addEventListener('webkitfullscreenchange', updateFullscreenIcon);
 
-        // --- Login & LocalStorage Logic ---
+        // --- Login & LocalStorage / SessionStorage Session Logic ---
         var loginScreen = document.getElementById('login-screen');
-        const loginIdInput = document.getElementById('login-id');
-        const loginNameInput = document.getElementById('login-name');
-        const loginBtn = document.getElementById('btn-login');
-        const loginSpinner = document.getElementById('login-spinner');
-
-        let userName = localStorage.getItem('tp_user_name');
-        let userAuth = localStorage.getItem('tp_user_auth');
+        let userName = localStorage.getItem('tp_user_name') || sessionStorage.getItem('tp_user_name');
+        let userAuth = localStorage.getItem('tp_user_auth') || sessionStorage.getItem('tp_user_auth');
 
         // --- Landing Page Logic ---
         var landingPage = document.getElementById('landing-page');
@@ -3236,15 +3280,16 @@
         
         window.openLoginModal = function() {
             if (userName && userAuth) {
-                const mainLaunchBtn = document.getElementById('main-launch-btn');
-                if (mainLaunchBtn) {
-                    mainLaunchBtn.innerHTML = 'Launch Trading <i class="fas fa-arrow-right" style="font-size:0.8rem"></i>';
-                }
-                enterTerminal();
+                if (typeof enterTerminal === 'function') enterTerminal();
             } else {
+                if (typeof switchAuthView === 'function') switchAuthView('login');
                 loginScreen.classList.add('active');
                 try { history.pushState({ modalOpen: true, modalId: 'login-screen' }, ''); } catch(e){}
                 if (typeof triggerHaptic === 'function') triggerHaptic('light');
+                setTimeout(() => {
+                    const emailEl = document.getElementById('login-email');
+                    if (emailEl) emailEl.focus();
+                }, 150);
             }
         };
 
@@ -3279,50 +3324,38 @@
             window.scrollTo({ top: 0, behavior: 'instant' });
         };
 
-        if (userName && userAuth) {
-            initUserProfile(userName);
-            // Change buttons to 'Launch Trading'
-            document.querySelectorAll('.lp-login-btn').forEach(btn => {
-                if(btn.id !== 'lp-logout-btn') btn.innerHTML = 'Launch Trading';
-            });
-            
-            
-            // Inject Logout button into LP Navbar
-            if (!document.getElementById('lp-logout-btn')) {
-                const lpNav = document.querySelector('.lp-navbar');
-                const existingBtn = document.querySelector('.lp-navbar .lp-login-btn');
-                if (existingBtn && lpNav) {
-                    const logoutBtn = document.createElement('button');
-                    logoutBtn.id = 'lp-logout-btn';
-                    logoutBtn.className = 'lp-logout-btn';
-                    logoutBtn.innerText = 'Logout';
-                    logoutBtn.onclick = function() {
-                        localStorage.removeItem('tp_user_name');
-                        localStorage.removeItem('tp_user_auth');
-                        location.reload();
-                    };
-                    existingBtn.parentNode.insertBefore(logoutBtn, existingBtn);
+        window.logoutSession = function() {
+            localStorage.removeItem('tp_user_name');
+            localStorage.removeItem('tp_user_auth');
+            sessionStorage.removeItem('tp_user_name');
+            sessionStorage.removeItem('tp_user_auth');
+            if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
+                try { auth.signOut(); } catch(e){}
+            }
+            location.reload();
+        };
+
+        function syncLoggedInNavbar() {
+            if (userName && userAuth) {
+                initUserProfile(userName);
+                document.querySelectorAll('.lp-login-btn').forEach(btn => {
+                    if (btn.id !== 'lp-logout-btn') btn.innerHTML = 'Launch Trading';
+                });
+                if (!document.getElementById('lp-logout-btn')) {
+                    const lpNav = document.querySelector('.lp-navbar');
+                    const existingBtn = document.querySelector('.lp-navbar .lp-login-btn');
+                    if (existingBtn && lpNav) {
+                        const logoutBtn = document.createElement('button');
+                        logoutBtn.id = 'lp-logout-btn';
+                        logoutBtn.className = 'lp-logout-btn';
+                        logoutBtn.innerText = 'Logout';
+                        logoutBtn.onclick = window.logoutSession;
+                        existingBtn.parentNode.insertBefore(logoutBtn, existingBtn);
+                    }
                 }
             }
         }
-
-        window.switchLoginMethod = function(method) {
-            const idInput = document.getElementById('login-id');
-            const tabEmail = document.getElementById('tab-email');
-            const tabPhone = document.getElementById('tab-phone');
-            
-            if (method === 'email') {
-                idInput.type = 'email';
-                idInput.placeholder = 'Enter Email ID';
-                tabEmail.classList.add('active');
-                tabPhone.classList.remove('active');
-            } else {
-                idInput.type = 'tel';
-                idInput.placeholder = 'Enter Phone Number';
-                tabPhone.classList.add('active');
-                tabEmail.classList.remove('active');
-            }
-        };
+        syncLoggedInNavbar();
 
         window.saveState = async function() {
             if (userAuth && typeof state !== 'undefined') {
@@ -3339,13 +3372,116 @@
         };
 
         
+        // --- Real-World Website Auth Engine (Validation, Salted SHA-256 Store, Reset & Session) ---
+        function setAuthError(bannerId, message) {
+            const el = document.getElementById(bannerId);
+            if (!el) return;
+            if (!message) {
+                el.classList.remove('visible');
+                const sp = el.querySelector('span');
+                if (sp) sp.innerText = '';
+            } else {
+                const sp = el.querySelector('span');
+                if (sp) sp.innerText = message;
+                el.classList.add('visible');
+            }
+        }
+
+        function clearAllAuthErrors() {
+            ['auth-login-error', 'auth-signup-error', 'auth-forgot-error', 'auth-otp-error'].forEach(id => setAuthError(id, ''));
+        }
+
+        window.togglePasswordVisibility = function(inputId, btn) {
+            const inp = document.getElementById(inputId);
+            if (!inp) return;
+            const show = inp.type === 'password';
+            inp.type = show ? 'text' : 'password';
+            if (btn) btn.innerHTML = show ? '<i class="fas fa-eye-slash"></i>' : '<i class="fas fa-eye"></i>';
+        };
+
+        window.updatePasswordStrength = function(pwd) {
+            const fill = document.getElementById('pwd-strength-fill');
+            const text = document.getElementById('pwd-strength-text');
+            if (!fill || !text) return;
+            if (!pwd) { fill.style.width = '0%'; text.innerText = ''; return; }
+            let score = 0;
+            if (pwd.length >= 6) score++;
+            if (pwd.length >= 10) score++;
+            if (/[A-Z]/.test(pwd) && /[0-9]/.test(pwd)) score++;
+            if (/[^A-Za-z0-9]/.test(pwd)) score++;
+            if (score <= 1) {
+                fill.style.width = '30%'; fill.style.background = '#ef4444';
+                text.innerText = 'Weak'; text.style.color = '#ef4444';
+            } else if (score <= 2) {
+                fill.style.width = '65%'; fill.style.background = '#f59e0b';
+                text.innerText = 'Fair'; text.style.color = '#f59e0b';
+            } else {
+                fill.style.width = '100%'; fill.style.background = '#10b981';
+                text.innerText = 'Strong'; text.style.color = '#10b981';
+            }
+        };
+
+        async function hashAuthPassword(password, email) {
+            const raw = `apex:${email.toLowerCase().trim()}:${password}`;
+            if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+                const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
+                return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+            }
+            let h = 2166136261;
+            for (let i = 0; i < raw.length; i++) {
+                h ^= raw.charCodeAt(i);
+                h += (h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24);
+            }
+            return (h >>> 0).toString(16);
+        }
+
+        function getRegisteredUsers() {
+            try { return JSON.parse(localStorage.getItem('apex_registered_users') || '{}'); } catch(e) { return {}; }
+        }
+        function saveRegisteredUsers(users) {
+            localStorage.setItem('apex_registered_users', JSON.stringify(users));
+        }
+
         window.switchAuthView = function(view) {
+            clearAllAuthErrors();
             document.querySelectorAll('[id^="auth-view-"]').forEach(el => el.style.display = 'none');
             const target = document.getElementById('auth-view-' + view);
-            if(target) {
+            if (target) {
                 target.style.display = 'block';
-                if(typeof gsap !== 'undefined') {
-                    gsap.from(target, { duration: 0.3, opacity: 0, y: 10, ease: "power2.out" });
+                if (typeof gsap !== 'undefined') {
+                    gsap.from(target, { duration: 0.25, opacity: 0, y: 8, ease: "power2.out" });
+                }
+            }
+
+            const modeTabs = document.getElementById('auth-mode-tabs');
+            const loginTab = document.getElementById('auth-tab-login');
+            const signupTab = document.getElementById('auth-tab-signup');
+            const heading = document.getElementById('auth-modal-heading');
+            const sub = document.getElementById('auth-modal-subheading');
+
+            if (view === 'login' || view === 'signup') {
+                if (modeTabs) modeTabs.style.display = 'flex';
+                if (loginTab) loginTab.classList.toggle('active', view === 'login');
+                if (signupTab) signupTab.classList.toggle('active', view === 'signup');
+                if (heading) heading.innerText = view === 'login' ? 'Welcome back' : 'Create your account';
+                if (sub) sub.innerText = view === 'login'
+                    ? 'Sign in to access your ApexTrade Pro portfolio'
+                    : 'Start paper trading with $1,000,000,000 virtual capital';
+            } else {
+                if (modeTabs) modeTabs.style.display = 'none';
+                if (view === 'forgot') {
+                    if (heading) heading.innerText = 'Reset password';
+                    if (sub) sub.innerText = 'Enter your registered email to reset your password';
+                    const s1 = document.getElementById('forgot-step-email');
+                    const s2 = document.getElementById('forgot-step-reset');
+                    if (s1) s1.style.display = 'block';
+                    if (s2) s2.style.display = 'none';
+                } else if (view === 'otp-request') {
+                    if (heading) heading.innerText = 'OTP Sign In';
+                    if (sub) sub.innerText = 'Verify instantly using a 6-digit one-time code';
+                } else if (view === 'verify-otp') {
+                    if (heading) heading.innerText = 'Enter verification code';
+                    if (sub) sub.innerText = 'Type or paste the 6-digit code we sent';
                 }
             }
         };
@@ -3358,12 +3494,23 @@
             }
         };
 
-        const finalizeAuth = (email, name) => {
+        window.finalizeAuth = function(email, name, rememberMe = true) {
             userName = name || email.split('@')[0];
-            userAuth = email;
-            localStorage.setItem('tp_user_name', userName);
-            localStorage.setItem('tp_user_auth', userAuth);
-            
+            userAuth = email.toLowerCase().trim();
+            if (rememberMe) {
+                localStorage.setItem('tp_user_name', userName);
+                localStorage.setItem('tp_user_auth', userAuth);
+                sessionStorage.removeItem('tp_user_name');
+                sessionStorage.removeItem('tp_user_auth');
+            } else {
+                sessionStorage.setItem('tp_user_name', userName);
+                sessionStorage.setItem('tp_user_auth', userAuth);
+                localStorage.removeItem('tp_user_name');
+                localStorage.removeItem('tp_user_auth');
+            }
+
+            syncLoggedInNavbar();
+
             const savedState = localStorage.getItem('apex_state_' + userAuth);
             if (savedState) {
                 try {
@@ -3375,9 +3522,10 @@
                     showToast('Welcome back, ' + userName + '!', 'success');
                 } catch(e) { console.error("Could not load state"); }
             } else {
-                showToast('Account setup for ' + userName + '!', 'success');
+                showToast('Welcome to ApexTrade Pro, ' + userName + '!', 'success');
                 if (typeof saveState === 'function') saveState();
             }
+            if (typeof updateUI === 'function') updateUI();
             enterTerminal();
             closeLoginModal();
         };
@@ -3387,106 +3535,141 @@
                 const provider = new firebase.auth.GoogleAuthProvider();
                 try {
                     const result = await auth.signInWithPopup(provider);
-                    finalizeAuth(result.user.email, result.user.displayName);
+                    window.finalizeAuth(result.user.email, result.user.displayName, true);
                 } catch(e) {
-                    showToast(e.message, "error");
+                    setAuthError('auth-login-error', e.message);
                 }
             } else {
-                showToast("Google Login Success (Mock Fallback)!", "success");
-                finalizeAuth("guest_google@apextrade.mock", "Google Guest");
+                showToast('Signed in with Google Demo Account', 'success');
+                window.finalizeAuth('google.trader@apextrade.app', 'Google Trader', true);
             }
         };
 
-        window.authEmailSignup = async function() {
-            const name = document.getElementById('signup-name').value.trim();
-            const email = document.getElementById('signup-email').value.trim();
-            const pwd = document.getElementById('signup-pwd').value.trim();
-            if(!name || !email || !pwd) return showToast("Fill all fields", "error");
+        window.authEmailSignup = async function(ev) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            setAuthError('auth-signup-error', '');
+            const name = (document.getElementById('signup-name')?.value || '').trim();
+            const email = (document.getElementById('signup-email')?.value || '').trim().toLowerCase();
+            const pwd = document.getElementById('signup-pwd')?.value || '';
+            const confirmPwd = document.getElementById('signup-pwd-confirm')?.value || '';
 
-            if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
-                try {
+            if (!name || name.length < 2) return setAuthError('auth-signup-error', 'Please enter your full name.');
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setAuthError('auth-signup-error', 'Please enter a valid email address.');
+            if (pwd.length < 6) return setAuthError('auth-signup-error', 'Password must be at least 6 characters.');
+            if (pwd !== confirmPwd) return setAuthError('auth-signup-error', 'Passwords do not match.');
+
+            const btn = document.getElementById('signup-submit-btn');
+            if (btn) btn.disabled = true;
+
+            try {
+                if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
                     const res = await auth.createUserWithEmailAndPassword(email, pwd);
-                    finalizeAuth(res.user.email, name);
-                } catch(e) { showToast(e.message, "error"); }
-            } else {
-                showToast("Signup Success (Mock Fallback)", "success");
-                finalizeAuth(email, name);
+                    if (res.user && res.user.updateProfile) await res.user.updateProfile({ displayName: name });
+                    window.finalizeAuth(res.user.email, name, true);
+                } else {
+                    const users = getRegisteredUsers();
+                    if (users[email]) {
+                        setAuthError('auth-signup-error', 'An account with this email already exists. Please Sign In.');
+                        return;
+                    }
+                    const hash = await hashAuthPassword(pwd, email);
+                    users[email] = { name, email, passwordHash: hash, createdAt: Date.now() };
+                    saveRegisteredUsers(users);
+                    window.finalizeAuth(email, name, true);
+                }
+            } catch(e) {
+                setAuthError('auth-signup-error', e.message || 'Could not create account.');
+            } finally {
+                if (btn) btn.disabled = false;
             }
         };
 
-        window.authEmailLogin = async function() {
-            const email = document.getElementById('login-email').value.trim();
-            const pwd = document.getElementById('login-pwd').value.trim();
-            if(!email || !pwd) return showToast("Fill all fields", "error");
+        window.authEmailLogin = async function(ev) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            setAuthError('auth-login-error', '');
+            const email = (document.getElementById('login-email')?.value || '').trim().toLowerCase();
+            const pwd = document.getElementById('login-pwd')?.value || '';
+            const remember = document.getElementById('login-remember')?.checked !== false;
 
-            if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
-                try {
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setAuthError('auth-login-error', 'Please enter a valid email address.');
+            if (!pwd) return setAuthError('auth-login-error', 'Please enter your password.');
+
+            const btn = document.getElementById('login-submit-btn');
+            if (btn) btn.disabled = true;
+
+            try {
+                if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
                     const res = await auth.signInWithEmailAndPassword(email, pwd);
-                    finalizeAuth(res.user.email, res.user.email.split('@')[0]);
-                } catch(e) { showToast(e.message, "error"); }
-            } else {
-                showToast("Login Success (Mock Fallback)", "success");
-                finalizeAuth(email, email.split('@')[0]);
+                    window.finalizeAuth(res.user.email, res.user.displayName || res.user.email.split('@')[0], remember);
+                } else {
+                    const users = getRegisteredUsers();
+                    const acct = users[email];
+                    if (!acct) {
+                        setAuthError('auth-login-error', 'No account found for this email. Click "Create Account" to register.');
+                        return;
+                    }
+                    const hash = await hashAuthPassword(pwd, email);
+                    if (hash !== acct.passwordHash) {
+                        setAuthError('auth-login-error', 'Incorrect password. Please try again or click "Forgot password?".');
+                        return;
+                    }
+                    window.finalizeAuth(email, acct.name, remember);
+                }
+            } catch(e) {
+                setAuthError('auth-login-error', e.message || 'Sign in failed.');
+            } finally {
+                if (btn) btn.disabled = false;
             }
         };
+
+        window.pendingResetEmail = null;
+        window.pendingResetCode = null;
 
         window.authForgotPassword = async function() {
-            const email = document.getElementById('forgot-email').value.trim();
-            if(!email) return showToast("Enter email address", "error");
+            setAuthError('auth-forgot-error', '');
+            const email = (document.getElementById('forgot-email')?.value || '').trim().toLowerCase();
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setAuthError('auth-forgot-error', 'Please enter a valid registered email.');
 
             if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
                 try {
                     await auth.sendPasswordResetEmail(email);
-                    showToast("Password reset email sent!", "success");
+                    showToast('Password reset link sent to ' + email, 'success');
                     switchAuthView('login');
-                } catch(e) { showToast(e.message, "error"); }
+                } catch(e) { setAuthError('auth-forgot-error', e.message); }
             } else {
-                showToast("Reset link sent! (Mock Fallback)", "success");
-                switchAuthView('login');
-            }
-        };
-
-        let confirmationResultObj = null;
-        window.authSendOTP = async function() {
-            const phone = document.getElementById('phone-number').value.trim();
-            if(!phone) return showToast("Enter phone number", "error");
-
-            if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
-                try {
-                    if(!window.recaptchaVerifier) {
-                        window.recaptchaVerifier = new firebase.auth.RecaptchaVerifier('recaptcha-container', { 'size': 'invisible' });
-                    }
-                    confirmationResultObj = await auth.signInWithPhoneNumber(phone, window.recaptchaVerifier);
-                    showToast("OTP Sent to " + phone, "success");
-                    switchAuthView('otp');
-                } catch(e) { showToast(e.message, "error"); }
-            } else {
-                showToast("OTP Sent! (Check SMS)", "success");
-                switchAuthView('otp');
-            }
-        };
-
-        window.authVerifyOTP = async function() {
-            const inputs = document.querySelectorAll('.otp-input');
-            let otp = '';
-            inputs.forEach(inp => otp += inp.value);
-            if(otp.length !== 6) return showToast("Enter 6-digit OTP", "error");
-
-            if (typeof USE_FIREBASE !== 'undefined' && USE_FIREBASE && typeof auth !== 'undefined') {
-                try {
-                    if(confirmationResultObj) {
-                        const res = await confirmationResultObj.confirm(otp);
-                        finalizeAuth(res.user.phoneNumber + "@apextrade.mock", "Phone User");
-                    }
-                } catch(e) { showToast(e.message, "error"); }
-            } else {
-                if(otp === '123456') {
-                    showToast("OTP Verified! (Mock Fallback)", "success");
-                    finalizeAuth(document.getElementById('phone-number').value + "@apextrade.mock", "Phone User");
-                } else {
-                    showToast("Invalid OTP", "error");
+                const users = getRegisteredUsers();
+                if (!users[email]) return setAuthError('auth-forgot-error', 'No local account found with that email.');
+                const code = String(Math.floor(100000 + Math.random() * 900000));
+                window.pendingResetEmail = email;
+                window.pendingResetCode = code;
+                document.getElementById('forgot-step-email').style.display = 'none';
+                document.getElementById('forgot-step-reset').style.display = 'block';
+                showToast(`🔑 Password Reset Code: ${code}`, 'info');
+                if (typeof window.showPushBanner === 'function') {
+                    window.showPushBanner('Password Reset', 'email', code);
                 }
             }
+        };
+
+        window.completePasswordReset = async function() {
+            setAuthError('auth-forgot-error', '');
+            const code = (document.getElementById('forgot-code')?.value || '').trim();
+            const newPwd = document.getElementById('forgot-new-pwd')?.value || '';
+            if (!window.pendingResetEmail || code !== window.pendingResetCode) {
+                return setAuthError('auth-forgot-error', 'Invalid 6-digit verification code.');
+            }
+            if (newPwd.length < 6) return setAuthError('auth-forgot-error', 'New password must be at least 6 characters.');
+
+            const users = getRegisteredUsers();
+            if (!users[window.pendingResetEmail]) return setAuthError('auth-forgot-error', 'Account not found.');
+            users[window.pendingResetEmail].passwordHash = await hashAuthPassword(newPwd, window.pendingResetEmail);
+            saveRegisteredUsers(users);
+            window.pendingResetCode = null;
+            showToast('✅ Password updated! You can now sign in.', 'success');
+            switchAuthView('login');
+            const loginEmailEl = document.getElementById('login-email');
+            if (loginEmailEl) loginEmailEl.value = window.pendingResetEmail;
+            window.pendingResetEmail = null;
         };
 
         function initUserProfile(name) {
