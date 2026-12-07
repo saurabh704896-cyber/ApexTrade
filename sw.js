@@ -1,9 +1,9 @@
-const CACHE_NAME = 'apextrade-pro-v2026-v28';
+const CACHE_NAME = 'apextrade-pro-v2026-v29';
 const urlsToCache = [
   './index.html',
-  './css/apex-theme.css?v=28',
-  './js/apex-engines.js?v=28',
-  './js/firebase-config.js?v=28',
+  './css/apex-theme.css?v=29',
+  './js/apex-engines.js?v=29',
+  './js/firebase-config.js?v=29',
   './manifest.json',
   './assets/icon-192.png',
   './assets/icon-512.png',

@@ -810,7 +810,7 @@ window.ApexBacktester = {
             }
         };
 
-        // 4. App Lock & Optional Startup PIN Manager
+        // 4. App Lock & Custom Salted Privacy PIN Manager
         window.ApexAppLock = {
             openModal: function() {
                 this.syncToggleUI();
@@ -821,8 +821,13 @@ window.ApexBacktester = {
                 const el = document.getElementById('apexAppLockModal');
                 if (el) el.style.display = 'none';
             },
+            hasPinConfigured: function() {
+                return !!(localStorage.getItem('apex_pin_hash') || localStorage.getItem('apex_custom_pin'));
+            },
             syncToggleUI: function() {
-                const enabled = localStorage.getItem('apex_pin_enabled') === 'true';
+                const hasPin = this.hasPinConfigured();
+                const enabled = localStorage.getItem('apex_pin_enabled') === 'true' && hasPin;
+                const autoLock = localStorage.getItem('apex_pin_autolock') !== 'false';
                 const btn = document.getElementById('pin-toggle-status-btn');
                 if (btn) {
                     btn.innerText = enabled ? 'ON' : 'OFF';
@@ -830,34 +835,127 @@ window.ApexBacktester = {
                     btn.style.color = enabled ? '#10b981' : '#94a3b8';
                     btn.style.borderColor = enabled ? 'rgba(16,185,129,0.45)' : 'rgba(148,163,184,0.3)';
                 }
+                const autoBtn = document.getElementById('pin-autolock-btn');
+                if (autoBtn) {
+                    autoBtn.innerText = autoLock ? 'ON' : 'OFF';
+                    autoBtn.style.background = autoLock ? 'rgba(16,185,129,0.2)' : 'rgba(255,255,255,0.08)';
+                    autoBtn.style.color = autoLock ? '#10b981' : '#94a3b8';
+                    autoBtn.style.borderColor = autoLock ? 'rgba(16,185,129,0.45)' : 'rgba(148,163,184,0.3)';
+                }
+                const verifyWrap = document.getElementById('current-pin-verify-wrap');
+                const customLbl = document.getElementById('custom-pin-label');
+                const lockNowBtn = document.getElementById('pin-lock-now-btn');
+                if (verifyWrap) verifyWrap.style.display = hasPin ? 'block' : 'none';
+                if (customLbl) customLbl.innerText = hasPin ? 'Change to a New 4-Digit Security PIN' : 'Create Your Own 4-Digit Security PIN';
+                if (lockNowBtn) lockNowBtn.disabled = !hasPin;
             },
-            toggleStartupLock: function() {
-                const next = localStorage.getItem('apex_pin_enabled') !== 'true';
-                localStorage.setItem('apex_pin_enabled', next ? 'true' : 'false');
+            toggleAutoLock: function() {
+                const next = localStorage.getItem('apex_pin_autolock') === 'false';
+                localStorage.setItem('apex_pin_autolock', next ? 'true' : 'false');
                 this.syncToggleUI();
-                if (typeof showToast === 'function') showToast(next ? '🔒 Startup PIN Lock Enabled' : '🔓 Startup PIN Lock Disabled', 'success');
+                if (typeof showToast === 'function') showToast(next ? 'Auto-Lock after background enabled' : 'Auto-Lock after background disabled', 'info');
             },
-            saveCustomPin: function() {
-                const inp = document.getElementById('custom-pin-input');
-                const val = (inp ? inp.value : '').trim();
-                if (!/^\d{4}$/.test(val)) {
-                    if (typeof showToast === 'function') showToast('Please enter a valid 4-digit numeric PIN', 'error');
+            toggleStartupLock: async function() {
+                const currentlyEnabled = localStorage.getItem('apex_pin_enabled') === 'true';
+                if (!this.hasPinConfigured()) {
+                    if (typeof showToast === 'function') showToast('Please create and save your 4-digit PIN below first.', 'warning');
+                    const inp = document.getElementById('custom-pin-input');
+                    if (inp) inp.focus();
                     return;
                 }
-                localStorage.setItem('apex_custom_pin', val);
+                if (currentlyEnabled) {
+                    const verifyVal = (document.getElementById('current-pin-verify-input')?.value || '').trim();
+                    if (!/^\d{4}$/.test(verifyVal)) {
+                        if (typeof showToast === 'function') showToast('Enter your Current PIN to disable App Lock.', 'warning');
+                        return;
+                    }
+                    const valid = typeof window.verifyStoredSecurityPin === 'function' ? await window.verifyStoredSecurityPin(verifyVal) : false;
+                    if (!valid) {
+                        if (typeof showToast === 'function') showToast('Current PIN is incorrect.', 'error');
+                        return;
+                    }
+                    localStorage.setItem('apex_pin_enabled', 'false');
+                    if (document.getElementById('current-pin-verify-input')) document.getElementById('current-pin-verify-input').value = '';
+                    this.syncToggleUI();
+                    if (typeof showToast === 'function') showToast('Security PIN Lock disabled.', 'info');
+                } else {
+                    localStorage.setItem('apex_pin_enabled', 'true');
+                    this.syncToggleUI();
+                    if (typeof showToast === 'function') showToast('Security PIN Lock enabled!', 'success');
+                }
+            },
+            saveCustomPin: async function() {
+                const inp = document.getElementById('custom-pin-input');
+                const confirmInp = document.getElementById('custom-pin-confirm');
+                const verifyInp = document.getElementById('current-pin-verify-input');
+                const val = (inp ? inp.value : '').trim();
+                const confirmVal = (confirmInp ? confirmInp.value : '').trim();
+
+                if (this.hasPinConfigured()) {
+                    const curVal = (verifyInp ? verifyInp.value : '').trim();
+                    if (!/^\d{4}$/.test(curVal)) {
+                        if (typeof showToast === 'function') showToast('Enter your Current 4-digit PIN first to change it.', 'warning');
+                        return;
+                    }
+                    const valid = typeof window.verifyStoredSecurityPin === 'function' ? await window.verifyStoredSecurityPin(curVal) : false;
+                    if (!valid) {
+                        if (typeof showToast === 'function') showToast('Current PIN is incorrect.', 'error');
+                        return;
+                    }
+                }
+                if (!/^\d{4}$/.test(val)) {
+                    if (typeof showToast === 'function') showToast('Please enter a valid 4-digit numeric PIN.', 'error');
+                    return;
+                }
+                if (val !== confirmVal) {
+                    if (typeof showToast === 'function') showToast('PIN and Confirm PIN do not match.', 'error');
+                    return;
+                }
+                const salt = typeof window.generatePinSalt === 'function' ? window.generatePinSalt() : Date.now().toString(16);
+                const hash = typeof window.hashSecurityPin === 'function' ? await window.hashSecurityPin(val, salt) : val;
+                localStorage.setItem('apex_pin_salt', salt);
+                localStorage.setItem('apex_pin_hash', hash);
+                localStorage.removeItem('apex_custom_pin');
                 localStorage.setItem('apex_pin_enabled', 'true');
-                this.syncToggleUI();
+                localStorage.setItem('apex_pin_setup_dismissed', 'true');
+
                 if (inp) inp.value = '';
-                if (typeof showToast === 'function') showToast('🔐 Custom 4-digit PIN saved & enabled!', 'success');
+                if (confirmInp) confirmInp.value = '';
+                if (verifyInp) verifyInp.value = '';
+                this.syncToggleUI();
+                if (typeof showToast === 'function') showToast('Personal 4-digit Security PIN saved & enabled!', 'success');
             },
             lockNow: function() {
+                if (!this.hasPinConfigured()) {
+                    if (typeof showToast === 'function') showToast('Create your 4-digit Security PIN first before locking.', 'warning');
+                    this.openModal();
+                    return;
+                }
                 this.closeModal();
                 const lock = document.getElementById('pin-lock-screen');
                 if (lock) {
+                    if (typeof currentPremiumPin !== 'undefined') currentPremiumPin = "";
+                    if (typeof updatePremiumPinDots === 'function') updatePremiumPinDots();
                     lock.style.display = 'flex';
                     lock.style.opacity = '1';
                     lock.style.transform = 'scale(1)';
                 }
+            },
+            maybePromptFirstSetup: function() {
+                if (this.hasPinConfigured() || localStorage.getItem('apex_pin_setup_dismissed') === 'true') return;
+                const promptModal = document.getElementById('apexPinOnboardingModal');
+                if (promptModal) promptModal.style.display = 'flex';
+            },
+            acceptOnboardingSetup: function() {
+                const promptModal = document.getElementById('apexPinOnboardingModal');
+                if (promptModal) promptModal.style.display = 'none';
+                localStorage.setItem('apex_pin_setup_dismissed', 'true');
+                this.openModal();
+            },
+            dismissOnboardingSetup: function() {
+                const promptModal = document.getElementById('apexPinOnboardingModal');
+                if (promptModal) promptModal.style.display = 'none';
+                localStorage.setItem('apex_pin_setup_dismissed', 'true');
             }
         };
 
