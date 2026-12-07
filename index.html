@@ -108,7 +108,7 @@
         });
       }
     </script>
-    <script src="js/firebase-config.js?v=27" defer></script>
+    <script src="js/firebase-config.js?v=28" defer></script>
 
     <!-- Optional Animations & Email Helper -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js" async></script>
@@ -166,7 +166,7 @@
         :root { --bg-color: #080c14; --text-main: #f8fafc; --accent: #00d2ff; --color-up: #10b981; --color-down: #ef4444; }
         body { background-color: #080c14; color: #f8fafc; margin: 0; }
     </style>
-    <link rel="stylesheet" href="css/apex-theme.css?v=27">
+    <link rel="stylesheet" href="css/apex-theme.css?v=28">
 </head>
 
 <body>
@@ -1273,14 +1273,14 @@
                     </div>
                 </div>
 
-                <!-- PAGE: LEADERBOARD / PERFORMANCE MILESTONES -->
+                <!-- PAGE: LEADERBOARD -->
                 <div class="page" id="page-leaderboard">
-                    <div class="glass-panel" style="max-width: 820px; margin: 0 auto;">
+                    <div class="glass-panel" style="max-width: 800px; margin: 0 auto;">
                         <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; border-bottom:1px solid var(--border-color); padding-bottom:12px; margin-bottom:14px;">
-                            <h3 class="section-title" style="border:none; padding:0; margin:0;">Performance Tiers &amp; Cloud Standings</h3>
-                            <span id="leaderboard-mode-badge" style="font-size:0.74rem; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.3);">Real User Metrics</span>
+                            <h3 class="section-title" style="border:none; padding:0; margin:0;">Global Rankings</h3>
+                            <span id="leaderboard-mode-badge" style="font-size:0.74rem; font-weight:700; padding:4px 10px; border-radius:999px; background:rgba(59,130,246,0.14); color:#60a5fa; border:1px solid rgba(59,130,246,0.3);">Local + Simulated Bots</span>
                         </div>
-                        <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom: 20px;">Track your actual paper-trading portfolio standing and milestone progression (no simulated bot rankings). Configure Firebase in your deployment to sync verified peer standings.</p>
+                        <p style="color:var(--text-muted); font-size:0.9rem; margin-bottom: 20px;">Compete with simulated traders globally based on total net worth.</p>
 
                         <div class="leaderboard-list" id="lb-list">
                             <!-- Populated by JS -->
@@ -3960,7 +3960,7 @@
             let title = "Dashboard";
             if(pageId === 'page-trade') title = "Spot Terminal";
             if(pageId === 'page-portfolio') title = "My Portfolio";
-            if(pageId === 'page-leaderboard') title = "Performance & Standings";
+            if(pageId === 'page-leaderboard') title = "Global Rankings";
             if(pageId === 'page-academy') title = "ApexTrade Academy";
             if(pageId === 'page-history') title = "Order History";
             document.getElementById('page-title-display').innerText = title;
@@ -4637,7 +4637,26 @@
             }
         }
 
-        // --- Trader Performance Tiers & Cloud Standings (Zero Fabricated Bots) ---
+        // --- Leaderboard Logic ---
+        const simulatedBotCompetitors = [
+            { name: 'Michael Chen', nw: 1254200 },
+            { name: 'Sarah Jenkins', nw: 890000 },
+            { name: 'David Rossi', nw: 545000 },
+            { name: 'Elena Rostova', nw: 312500 },
+            { name: 'James O\'Connor', nw: 245000 },
+            { name: 'Aisha Patel', nw: 185200 },
+            { name: 'Marcus Webb', nw: 142000 },
+            { name: 'Sophie Laurent', nw: 115000 },
+            { name: 'Kenji Tanaka', nw: 98500 },
+            { name: 'Amanda Clarke', nw: 75200 },
+            { name: 'Lucas Silva', nw: 54000 },
+            { name: 'Priya Sharma', nw: 41200 },
+            { name: 'Tom Baker', nw: 28500 },
+            { name: 'Nadia Hassan', nw: 15400 },
+            { name: 'Robert Fox', nw: 8200 },
+            { name: 'Emma Wilson', nw: 4500 }
+        ];
+
         let cloudLeaderboardCache = [];
         let lastCloudLbSync = 0;
 
@@ -4645,7 +4664,7 @@
             if (typeof USE_FIREBASE === 'undefined' || !USE_FIREBASE || typeof db === 'undefined') return;
             const badge = document.getElementById('leaderboard-mode-badge');
             if (badge) {
-                badge.innerText = 'Firebase Cloud Live';
+                badge.innerText = '☁️ Firebase Cloud Live';
                 badge.style.background = 'rgba(16,185,129,0.16)';
                 badge.style.color = '#10b981';
                 badge.style.borderColor = 'rgba(16,185,129,0.35)';
@@ -4675,71 +4694,68 @@
         function renderLeaderboard() {
             const lbList = document.getElementById('lb-list');
             if (!lbList) return;
+
             syncCloudLeaderboard(state.netWorth);
 
+            // Mix simulated bots, cloud players (if any), and user
             const displayUserName = (userName && userName.toLowerCase() !== 'you') ? `${userName} (You)` : 'You';
-            const closedSells = state.history.filter(h => typeof h.pnl === 'number');
-            const wins = closedSells.filter(h => h.pnl >= 0).length;
-            const winRate = closedSells.length ? Math.round((wins / closedSells.length) * 100) : 0;
-            const roi = ((state.netWorth - INITIAL_CASH) / INITIAL_CASH) * 100;
+            let allPlayers = [...simulatedBotCompetitors, ...cloudLeaderboardCache, { name: displayUserName, nw: state.netWorth, isUser: true }];
+            allPlayers.sort((a, b) => b.nw - a.nw);
 
-            const tiers = [
-                { badge: '🥉', title: 'Apprentice Spot Trader', target: 100000, desc: 'Complete first Spot Buy & Sell roundtrip' },
-                { badge: '🥈', title: 'Disciplined Strategist', target: 105000, desc: '+5% Virtual Portfolio Growth ($105,000+)' },
-                { badge: '🥇', title: 'Apex Market Master', target: 120000, desc: '+20% Virtual Portfolio Growth ($120,000+)' }
-            ];
+            let html = '';
 
-            let html = `
-                <div style="padding:18px; border-radius:16px; border:1px solid rgba(0,210,255,0.35); background:linear-gradient(135deg, rgba(0,210,255,0.12), rgba(37,99,235,0.08)); margin-bottom:18px; display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
-                    <div>
-                        <div style="font-size:0.75rem; font-weight:800; color:#38bdf8; text-transform:uppercase;">Active Trader Summary</div>
-                        <div style="font-size:1.15rem; font-weight:800; color:var(--text-main);">${escapeHtml(displayUserName)}</div>
-                        <div style="font-size:0.84rem; color:var(--text-muted);">${state.history.length} total orders &bull; ${winRate}% win rate</div>
-                    </div>
-                    <div style="text-align:right;">
-                        <div style="font-size:1.35rem; font-weight:900; color:${roi >= 0 ? '#10b981' : '#ef4444'};">${formatMoney(state.netWorth)}</div>
-                        <div style="font-size:0.8rem; color:var(--text-muted);">${roi >= 0 ? '+' : ''}${roi.toFixed(2)}% ROI vs $100k</div>
-                    </div>
-                </div>
-                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap:12px; margin-bottom:18px;">
-                    ${tiers.map(t => {
-                        const unlocked = state.netWorth >= t.target && (t.target > INITIAL_CASH || state.history.length > 0);
-                        return `
-                            <div style="padding:14px; border-radius:14px; border:1px solid ${unlocked ? 'rgba(16,185,129,0.45)' : 'var(--apex-border-subtle)'}; background:${unlocked ? 'rgba(16,185,129,0.09)' : 'rgba(255,255,255,0.03)'};">
-                                <div style="font-size:1.5rem; margin-bottom:4px;">${t.badge}</div>
-                                <div style="font-weight:800; font-size:0.92rem; color:var(--text-main);">${t.title}</div>
-                                <div style="font-size:0.78rem; color:var(--text-muted); margin:4px 0 8px;">${t.desc}</div>
-                                <span style="font-size:0.72rem; font-weight:800; color:${unlocked ? '#34d399' : '#94a3b8'};">${unlocked ? 'UNLOCKED' : 'IN PROGRESS'}</span>
-                            </div>
-                        `;
-                    }).join('')}
-                </div>
-            `;
-
-            if (cloudLeaderboardCache.length > 0) {
-                const allCloud = [...cloudLeaderboardCache, { name: displayUserName, nw: state.netWorth, isUser: true }].sort((a, b) => b.nw - a.nw);
-                html += '<h4 style="margin:12px 0 8px; color:var(--text-main);">Verified Firebase Peer Standings</h4><div class="lb-rows-container">';
-                allCloud.forEach((p, idx) => {
+            // --- Podium (Top 3) ---
+            html += '<div class="podium-container">';
+            const podiumIndices = [1, 0, 2];
+            podiumIndices.forEach(i => {
+                if (i < allPlayers.length) {
+                    const p = allPlayers[i];
+                    let rankClass = i === 0 ? 'rank-1' : (i === 1 ? 'rank-2' : 'rank-3');
+                    let badge = i === 0 ? '👑 🥇' : (i === 1 ? '🥈' : '🥉');
+                    let rankLabel = i === 0 ? '#1 Champion' : (i === 1 ? 'Rank #2' : 'Rank #3');
+                    const safeName = escapeHtml(p.name);
                     html += `
-                        <div class="lb-item ${p.isUser ? 'lb-user-row' : ''}">
-                            <div class="lb-rank">#${idx + 1}</div>
+                        <div class="podium-card ${rankClass} ${p.isUser ? 'is-user-podium' : ''}">
+                            <div class="podium-rank-pill">${rankLabel}</div>
+                            <div class="podium-rank">${badge}</div>
+                            <div class="podium-avatar">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
+                            <div class="podium-name" title="${safeName}">${safeName}</div>
+                            <div class="podium-val">${formatMoney(p.nw)}</div>
+                        </div>
+                    `;
+                }
+            });
+            html += '</div>';
+
+            // --- Remaining List (Rank 4+) ---
+            if (allPlayers.length > 3) {
+                html += '<div class="leaderboard-list-remaining">';
+                for (let i = 3; i < allPlayers.length; i++) {
+                    const p = allPlayers[i];
+                    html += `
+                        <div class="lb-item ${p.isUser ? 'is-user' : ''}">
+                            <div class="lb-rank">#${i + 1}</div>
+                            <div class="lb-avatar">${escapeHtml(p.name.charAt(0).toUpperCase())}</div>
                             <div class="lb-name">${escapeHtml(p.name)}</div>
                             <div class="lb-val">${formatMoney(p.nw)}</div>
                         </div>
                     `;
-                });
+                }
                 html += '</div>';
-            } else {
-                html += '<div style="padding:14px; border-radius:12px; border:1px dashed var(--apex-border-subtle); font-size:0.84rem; color:var(--text-muted); text-align:center;">Global multi-user standings require a Firebase/backend connection. Currently displaying your genuine local session performance above.</div>';
             }
 
             lbList.innerHTML = html;
 
+            const closedSells = state.history.filter(h => typeof h.pnl === 'number');
+            const wins = closedSells.filter(h => h.pnl >= 0).length;
+            const winRate = closedSells.length ? Math.round((wins / closedSells.length) * 100) : 0;
+            const roi = ((state.netWorth - INITIAL_CASH) / INITIAL_CASH) * 100;
+            const userIdx = allPlayers.findIndex(p => p.isUser);
             const modalSummary = document.getElementById('apexRankingLiveSummary');
             if (modalSummary) {
                 modalSummary.innerHTML = `
                     <div style="text-align:left;">
-                        <div style="font-size:0.75rem; color:#00d2ff; font-weight:800;">YOUR VERIFIED SESSION PERFORMANCE</div>
+                        <div style="font-size:0.75rem; color:#00d2ff; font-weight:800;">YOUR RANK: #${userIdx >= 0 ? userIdx + 1 : 1}</div>
                         <div style="font-size:0.95rem; font-weight:900; color:#fff;">${escapeHtml(displayUserName)} &bull; ${winRate}% Win Rate</div>
                     </div>
                     <div style="text-align:right;">
@@ -7711,7 +7727,7 @@
         }
     </style>
 
-    <script src="js/apex-engines.js?v=27" defer></script>
+    <script src="js/apex-engines.js?v=28" defer></script>
 
 </body>
 
