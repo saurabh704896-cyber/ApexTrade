@@ -120,9 +120,10 @@
     <script>
       // Production Progressive Web App (PWA) Service Worker Registration & Instant App Update Push
       if ('serviceWorker' in navigator) {
+        const hadController = !!navigator.serviceWorker.controller;
         let refreshingApp = false;
         navigator.serviceWorker.addEventListener('controllerchange', function() {
-          if (refreshingApp) return;
+          if (!hadController || refreshingApp) return;
           refreshingApp = true;
           window.location.reload();
         });
