@@ -4684,3 +4684,285 @@ h1, h2, h3, h4, .trade-btn, .nav-btn, .mobile-nav-btn {
             border-color: rgba(15, 23, 42, 0.14) !important;
             color: #0f172a !important;
         }
+
+        /* ========================================================================= */
+        /* PHASE 1-10: FINTECH DESIGN SYSTEM, DASHBOARD GRIDS & ACCESSIBILITY        */
+        /* ========================================================================= */
+        :root {
+            --apex-surface: rgba(15, 23, 42, 0.72);
+            --apex-surface-elevated: rgba(30, 41, 59, 0.85);
+            --apex-border-subtle: rgba(148, 163, 184, 0.16);
+            --apex-focus-ring: rgba(0, 210, 255, 0.45);
+        }
+        [data-theme="light"] {
+            --apex-surface: rgba(255, 255, 255, 0.94);
+            --apex-surface-elevated: #f8fafc;
+            --apex-border-subtle: rgba(15, 23, 42, 0.12);
+        }
+
+        *:focus-visible {
+            outline: 2px solid var(--apex-focus-ring);
+            outline-offset: 2px;
+        }
+
+        /* Homepage Market Strip & Academy Preview */
+        .lp-market-strip {
+            max-width: 1120px;
+            margin: 48px auto 0;
+            padding: 0 20px;
+        }
+        .lp-market-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+            gap: 14px;
+            margin-top: 18px;
+        }
+        .lp-market-card {
+            background: var(--apex-surface);
+            border: 1px solid var(--apex-border-subtle);
+            border-radius: 16px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            backdrop-filter: blur(12px);
+            transition: transform 0.2s ease, border-color 0.2s ease;
+        }
+        .lp-market-card:hover {
+            transform: translateY(-2px);
+            border-color: rgba(0, 210, 255, 0.4);
+        }
+        .lp-academy-banner {
+            max-width: 1120px;
+            margin: 56px auto;
+            padding: 28px;
+            border-radius: 22px;
+            background: linear-gradient(135deg, rgba(14, 165, 233, 0.14), rgba(99, 102, 241, 0.14));
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        /* WebSocket & Terminal Status Pills */
+        .ws-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 4px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--apex-border-subtle);
+            background: rgba(15, 23, 42, 0.65);
+            color: #94a3b8;
+            white-space: nowrap;
+        }
+        .ws-status-pill .ws-dot {
+            width: 7px;
+            height: 7px;
+            border-radius: 50%;
+            background: #f59e0b;
+        }
+        .ws-status-pill.online {
+            color: #34d399;
+            border-color: rgba(16, 185, 129, 0.35);
+            background: rgba(16, 185, 129, 0.12);
+        }
+        .ws-status-pill.online .ws-dot { background: #10b981; box-shadow: 0 0 8px #10b981; }
+        .ws-status-pill.offline {
+            color: #f87171;
+            border-color: rgba(239, 68, 68, 0.35);
+            background: rgba(239, 68, 68, 0.12);
+        }
+        .ws-status-pill.offline .ws-dot { background: #ef4444; }
+
+        /* Timeframe Selector & Watchlist Star */
+        .tf-selector {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .tf-btn {
+            padding: 5px 10px;
+            border-radius: 8px;
+            border: 1px solid var(--apex-border-subtle);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+        .tf-btn.active, .tf-btn:hover {
+            background: rgba(0, 210, 255, 0.18);
+            border-color: rgba(0, 210, 255, 0.5);
+            color: #00d2ff;
+        }
+        .watchlist-star-btn {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--apex-border-subtle);
+            color: var(--text-muted);
+            border-radius: 10px;
+            padding: 7px 11px;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .watchlist-star-btn.active {
+            color: #fbbf24;
+            border-color: rgba(251, 191, 36, 0.45);
+            background: rgba(251, 191, 36, 0.12);
+        }
+
+        /* Dashboard KPI & Analytics Grids */
+        .dash-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+            gap: 14px;
+            margin-bottom: 22px;
+        }
+        .dash-kpi-card {
+            background: var(--apex-surface);
+            border: 1px solid var(--apex-border-subtle);
+            border-radius: 16px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            min-width: 0;
+        }
+        .dash-kpi-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+        }
+        .dash-kpi-value {
+            font-size: clamp(1.2rem, 2.5vw, 1.65rem);
+            font-weight: 800;
+            color: var(--text-main);
+            word-break: break-word;
+        }
+        .dash-kpi-sub {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+        .dash-charts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+            gap: 18px;
+            margin-bottom: 24px;
+        }
+        .dash-chart-box {
+            background: var(--apex-surface);
+            border: 1px solid var(--apex-border-subtle);
+            border-radius: 18px;
+            padding: 18px;
+            min-width: 0;
+        }
+        .dash-chart-canvas-wrap {
+            position: relative;
+            height: 220px;
+            width: 100%;
+        }
+
+        /* Notification Center Bell & Drawer */
+        .notif-bell-wrap {
+            position: relative;
+            display: inline-flex;
+        }
+        .notif-badge {
+            position: absolute;
+            top: -3px;
+            right: -3px;
+            min-width: 16px;
+            height: 16px;
+            border-radius: 999px;
+            background: #ef4444;
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 800;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0 4px;
+        }
+        .notif-badge.visible { display: flex; }
+
+        /* Academy Level Filter & Interactive Lab */
+        .academy-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+        .academy-filter-pill {
+            padding: 7px 14px;
+            border-radius: 999px;
+            border: 1px solid var(--apex-border-subtle);
+            background: rgba(255, 255, 255, 0.04);
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .academy-filter-pill.active {
+            background: linear-gradient(135deg, #00d2ff, #2563eb);
+            color: #fff;
+            border-color: transparent;
+        }
+        .academy-chart-lab {
+            background: var(--apex-surface);
+            border: 1px solid var(--apex-border-subtle);
+            border-radius: 18px;
+            padding: 18px;
+            margin-bottom: 22px;
+        }
+        .academy-chart-lab canvas {
+            width: 100%;
+            max-width: 100%;
+            height: 190px;
+            display: block;
+            border-radius: 12px;
+            background: rgba(2, 6, 23, 0.65);
+        }
+
+        /* Light Mode Overrides for New Panels */
+        [data-theme="light"] .lp-market-card,
+        [data-theme="light"] .dash-kpi-card,
+        [data-theme="light"] .dash-chart-box,
+        [data-theme="light"] .academy-chart-lab,
+        [data-theme="light"] .lp-academy-banner {
+            background: #ffffff !important;
+            color: #0f172a !important;
+            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+        }
+        [data-theme="light"] .ws-status-pill {
+            background: #f1f5f9;
+        }
+
+        /* Ultra-small 320px / 375px / 430px Overflow Prevention */
+        html, body, .app-layout, .main-content, .pages-wrapper, .page {
+            max-width: 100%;
+            overflow-x: clip;
+        }
+        @media (max-width: 480px) {
+            .lp-hero { padding-left: 14px !important; padding-right: 14px !important; }
+            .lp-trust-strip { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px !important; }
+            .dash-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+            .dash-kpi-card { padding: 12px; }
+            .topbar-actions-group { gap: 4px !important; }
+            .topbar-install-btn span { display: none; }
+            .topbar-install-btn { padding: 0 10px !important; }
+        }
+        @media (max-width: 340px) {
+            .dash-kpi-grid { grid-template-columns: 1fr; }
+        }
+

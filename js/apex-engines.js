@@ -1,4 +1,14 @@
-// ApexTrade Pro - Modular Pro Engines, Backtester, Alerts, App Lock & Multi-Channel OTP
+// ApexTrade Pro - Modular Pro Engines, Backtester, Alerts & App Lock
+(function() {
+window.sanitizeHtml = function(str) {
+    if (typeof window.escapeHtml === 'function') return window.escapeHtml(str);
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+};
 
 window.playHaptic = function(type = 'light') {
             if(navigator.vibrate) {
@@ -147,16 +157,10 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         };
 
-        // 4. Enhanced Haptics & Biometrics Trigger
+        // 4. WebAuthn Notice (Requires Backend Challenge Verifier)
         window.triggerBiometrics = async function() {
-            if (window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()) {
-                if(typeof showToast === 'function') showToast("Authenticating via Face ID / Touch ID / Fingerprint...", "info");
-                if(window.playHaptic) window.playHaptic('heavy');
-                setTimeout(() => {
-                    if(typeof showToast === 'function') showToast("Biometrics Verified Successfully!", "success");
-                }, 1000);
-            } else {
-                alert("Biometric authenticator not available on this device.");
+            if (typeof showToast === 'function') {
+                showToast("Biometric WebAuthn passkeys require a server challenge endpoint and are disabled on static GitHub Pages.", "info");
             }
         };
 
@@ -288,8 +292,9 @@ window.ApexBacktester = {
             analyzeRisk: function() {
                 const output = document.getElementById('aiAdviceOutput');
                 output.style.display = 'block';
-                output.innerHTML = "🛡️ <b>AI Risk Score: LOW (25/100)</b><br>Your total exposure is well managed. Recommended leverage is 10x max for high-volatility pairs.";
-                if(window.playHaptic) window.playHaptic('heavy');
+                const cashPct = (window.state && state.netWorth > 0) ? Math.round((state.cash / state.netWorth) * 100) : 100;
+                output.innerHTML = `🛡️ <b>Educational Spot Risk Note</b><br>Current cash reserve: <b>${cashPct}%</b>. High-leverage derivatives are disabled; keep Spot risk sizing disciplined (1–2% max allocation risk per idea).`;
+                if(window.playHaptic) window.playHaptic('light');
             },
             predictLevels: function() {
                 const output = document.getElementById('aiAdviceOutput');
@@ -370,8 +375,8 @@ window.ApexBacktester = {
                 if(this.alerts.length === 0) { list.innerHTML = 'No active alerts set.'; return; }
                 list.innerHTML = this.alerts.map(a => `
                     <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.05);">
-                        <span><b>${a.symbol}</b> ${a.condition === 'ABOVE' ? '>' : '<'} $${a.target}</span>
-                        <button onclick="ApexPriceAlerts.removeAlert(${a.id})" style="background:none; border:none; color:#ef4444; cursor:pointer;">&times;</button>
+                        <span><b>${sanitizeHtml(a.symbol)}</b> ${a.condition === 'ABOVE' ? '>' : '<'} $${Number(a.target) || 0}</span>
+                        <button onclick="ApexPriceAlerts.removeAlert(${Number(a.id) || 0})" style="background:none; border:none; color:#ef4444; cursor:pointer;">&times;</button>
                     </div>
                 `).join('');
             },
@@ -554,30 +559,96 @@ window.ApexBacktester = {
                 document.getElementById('apexRiskCalcModal').style.display = 'none';
             },
             calculate: function() {
-                const bal = parseFloat(document.getElementById('riskBalance').value) || 10000;
+                const bal = Math.max(1, parseFloat(document.getElementById('riskBalance').value) || 100000);
                 const pct = parseFloat(document.getElementById('riskPercent').value) || 2;
-                const entry = parseFloat(document.getElementById('riskEntry').value) || 94000;
-                const stop = parseFloat(document.getElementById('riskStop').value) || 92500;
-                const target = parseFloat(document.getElementById('riskTarget').value) || 98000;
+                const entry = parseFloat(document.getElementById('riskEntry').value) || 62000;
+                const stop = parseFloat(document.getElementById('riskStop').value) || 60500;
+                const target = parseFloat(document.getElementById('riskTarget').value) || 65000;
 
                 const maxLoss = bal * (pct / 100);
                 const priceDiff = Math.abs(entry - stop);
-                const posSize = priceDiff > 0 ? (maxLoss / priceDiff) : 0;
-                const reqLeverage = entry > 0 ? Math.ceil((posSize * entry) / bal) : 1;
+                const rawPosSize = priceDiff > 0 ? (maxLoss / priceDiff) : 0;
+                const spotMaxSize = entry > 0 ? Math.min(rawPosSize, bal / entry) : 0;
+                const allocPct = bal > 0 ? Math.min(100, ((spotMaxSize * entry) / bal) * 100) : 0;
                 const rewardDiff = Math.abs(target - entry);
                 const rr = priceDiff > 0 ? (rewardDiff / priceDiff).toFixed(2) : 0;
 
                 document.getElementById('riskLossVal').innerText = `$${maxLoss.toFixed(2)}`;
-                document.getElementById('riskSizeVal').innerText = `${posSize.toFixed(3)} BTC`;
-                document.getElementById('riskLeverageVal').innerText = `${reqLeverage}X`;
+                document.getElementById('riskSizeVal').innerText = `${spotMaxSize.toFixed(4)} Units`;
+                document.getElementById('riskLeverageVal').innerText = `${allocPct.toFixed(1)}% Spot`;
                 document.getElementById('riskRRVal').innerText = `${rr} R:R`;
             }
         };
 
-        // 2. Auto Trading Journal
+        // 2. Personal Trading Journal (LocalStorage + Real Trade History)
         window.ApexJournal = {
-            openModal: function() { document.getElementById('apexJournalModal').style.display = 'flex'; },
-            closeModal: function() { document.getElementById('apexJournalModal').style.display = 'none'; }
+            getNotes: function() {
+                try { return JSON.parse(localStorage.getItem('apex_journal_notes') || '[]'); } catch(e) { return []; }
+            },
+            openModal: function() {
+                this.render();
+                const m = document.getElementById('apexJournalModal');
+                if (m) m.style.display = 'flex';
+            },
+            closeModal: function() {
+                const m = document.getElementById('apexJournalModal');
+                if (m) m.style.display = 'none';
+            },
+            addNote: function() {
+                const inp = document.getElementById('journal-note-input');
+                const tag = document.getElementById('journal-tag-input')?.value || 'Note';
+                const text = (inp?.value || '').trim();
+                if (text.length < 3) {
+                    if (typeof showToast === 'function') showToast('Enter a reflection note (at least 3 characters)', 'warning');
+                    return;
+                }
+                const notes = this.getNotes();
+                notes.unshift({ id: Date.now(), tag, text, time: new Date().toLocaleString() });
+                if (notes.length > 50) notes.pop();
+                localStorage.setItem('apex_journal_notes', JSON.stringify(notes));
+                if (inp) inp.value = '';
+                this.render();
+                if (typeof showToast === 'function') showToast('Journal entry saved!', 'success');
+            },
+            deleteNote: function(id) {
+                const notes = this.getNotes().filter(n => n.id !== id);
+                localStorage.setItem('apex_journal_notes', JSON.stringify(notes));
+                this.render();
+            },
+            render: function() {
+                const container = document.getElementById('journalEntriesList');
+                if (!container) return;
+                const notes = this.getNotes();
+                const trades = (window.state && Array.isArray(state.history)) ? state.history.slice(0, 6) : [];
+                let html = '';
+                if (notes.length === 0 && trades.length === 0) {
+                    html = '<div style="text-align:center; padding:20px; color:#94a3b8;">No journal notes or closed trades yet. Save a reflection above or place a Spot trade.</div>';
+                } else {
+                    notes.forEach(n => {
+                        html += `
+                            <div style="background:rgba(56,189,248,0.08); border:1px solid rgba(56,189,248,0.2); padding:9px 11px; border-radius:8px; margin-bottom:7px; display:flex; justify-content:space-between; gap:8px; align-items:flex-start;">
+                                <div>
+                                    <span style="font-size:0.68rem; font-weight:800; color:#38bdf8; text-transform:uppercase;">${sanitizeHtml(n.tag)}</span>
+                                    <div style="color:#f8fafc; margin-top:2px;">${sanitizeHtml(n.text)}</div>
+                                    <div style="font-size:0.7rem; color:#94a3b8; margin-top:2px;">${sanitizeHtml(n.time)}</div>
+                                </div>
+                                <button type="button" onclick="ApexJournal.deleteNote(${Number(n.id)})" style="background:none; border:none; color:#ef4444; cursor:pointer; font-size:0.9rem;">&times;</button>
+                            </div>
+                        `;
+                    });
+                    trades.forEach(h => {
+                        const pnlTxt = typeof h.pnl === 'number' ? (h.pnl >= 0 ? `+$${h.pnl.toFixed(2)}` : `-$${Math.abs(h.pnl).toFixed(2)}`) : `$${Number(h.total || 0).toFixed(2)}`;
+                        const col = typeof h.pnl === 'number' ? (h.pnl >= 0 ? '#10b981' : '#ef4444') : '#94a3b8';
+                        html += `
+                            <div style="background:rgba(255,255,255,0.04); padding:8px 10px; border-radius:8px; margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+                                <div><strong style="color:#fff;">${sanitizeHtml(h.action)} ${sanitizeHtml(h.coin)}</strong><div style="font-size:0.72rem; color:#94a3b8;">${sanitizeHtml(h.time)}</div></div>
+                                <span style="color:${col}; font-weight:800;">${sanitizeHtml(pnlTxt)}</span>
+                            </div>
+                        `;
+                    });
+                }
+                container.innerHTML = html;
+            }
         };
 
         // 3. Tape Reader
@@ -640,11 +711,11 @@ window.ApexBacktester = {
         };
 
         // Touch Pull-to-Refresh Listener
-        let touchStartY = 0;
-        document.addEventListener('touchstart', e => { touchStartY = e.touches[0].clientY; }, { passive: true });
+        let _apexPtrStartY = 0;
+        document.addEventListener('touchstart', e => { if (e.touches && e.touches[0]) _apexPtrStartY = e.touches[0].clientY; }, { passive: true });
         document.addEventListener('touchend', e => {
-            const touchEndY = e.changedTouches[0].clientY;
-            if (window.scrollY === 0 && touchEndY - touchStartY > 120) {
+            const touchEndY = e.changedTouches && e.changedTouches[0] ? e.changedTouches[0].clientY : 0;
+            if (window.scrollY === 0 && touchEndY - _apexPtrStartY > 120) {
                 if(typeof showToast === 'function') showToast("🔄 Pull-to-Refresh: Syncing live data...", "info");
                 if(window.playHaptic) window.playHaptic('light');
                 if(typeof updateUI === 'function') updateUI();
@@ -1097,9 +1168,9 @@ window.ApexGlobalRanking = {
             }
         };
 
-// 1. Universal Toast Notification Function
+// 1. Universal Toast Notification Function (XSS-Safe + Notification Center Integration)
         window.showToast = function(msg, type = 'info') {
-            const container = document.getElementById('apexToastContainer');
+            const container = document.getElementById('apexToastContainer') || document.getElementById('toast-container');
             if (!container) return;
 
             const toast = document.createElement('div');
@@ -1110,7 +1181,7 @@ window.ApexGlobalRanking = {
             if (type === 'error') icon = '<i class="fas fa-exclamation-circle" style="color:#ef4444;"></i>';
             if (type === 'warning') icon = '<i class="fas fa-exclamation-triangle" style="color:#fbbf24;"></i>';
 
-            toast.innerHTML = `${icon} <span>${msg}</span>`;
+            toast.innerHTML = `${icon} <span>${sanitizeHtml(msg)}</span>`;
             container.appendChild(toast);
 
             setTimeout(() => {
@@ -1237,181 +1308,19 @@ window.currentDeliveryChannel = 'sms';
         };
 
         // OTP Dispatch via SMS, Email, or WhatsApp
-        window.sendRealisticOtp = function(channel) {
-            let target = '';
-            let channelName = '';
-            let channelIcon = '';
-            let badgeBg = '';
-            let badgeColor = '';
-
-            if (channel === 'whatsapp') {
-                const inp = document.getElementById('wa-phone-input');
-                target = inp ? inp.value.trim() : '';
-                if (!target || target.length < 10) {
-                    if(typeof showToast === 'function') showToast("Please enter a valid 10-digit WhatsApp number", "error");
-                    return;
-                }
-                channelName = "WhatsApp";
-                channelIcon = '<i class="fab fa-whatsapp"></i>';
-                badgeBg = 'rgba(37, 211, 102, 0.15)';
-                badgeColor = '#25D366';
-            } else if (channel === 'sms') {
-                const inp = document.getElementById('sms-phone-input');
-                target = inp ? inp.value.trim() : '';
-                if (!target || target.length < 10) {
-                    if(typeof showToast === 'function') showToast("Please enter a valid 10-digit mobile number", "error");
-                    return;
-                }
-                channelName = "Messages";
-                channelIcon = '<i class="fas fa-comment-dots"></i>';
-                badgeBg = 'rgba(14, 165, 233, 0.15)';
-                badgeColor = '#0ea5e9';
-            } else if (channel === 'email') {
-                const inp = document.getElementById('email-addr-input');
-                target = inp ? inp.value.trim() : '';
-                if (!target || !target.includes('@') || !target.includes('.')) {
-                    if(typeof showToast === 'function') showToast("Please enter a valid email address", "error");
-                    return;
-                }
-                channelName = "Email";
-                channelIcon = '<i class="fas fa-envelope"></i>';
-                badgeBg = 'rgba(234, 67, 53, 0.15)';
-                badgeColor = '#ea4335';
+        window.sendRealisticOtp = function() {
+            if (typeof showToast === 'function') {
+                showToast("SMS / WhatsApp / Email OTP delivery requires a configured authentication server (not enabled in static hosting). Please use Email & Password Sign In.", "info");
             }
-
-            window.activeRecipientTarget = target;
-            const code = Math.floor(100000 + Math.random() * 900000).toString();
-            window.activeVerificationOtp = code;
-
-            if (typeof switchAuthView === 'function') switchAuthView('verify-otp');
-
-            const badge = document.getElementById('otp-channel-badge');
-            if (badge) {
-                badge.innerHTML = channelIcon + ' Code Sent via ' + channelName;
-                badge.style.background = badgeBg;
-                badge.style.color = badgeColor;
-            }
-
-            const targetDisplay = document.getElementById('otp-sent-target-display');
-            if (targetDisplay) {
-                targetDisplay.innerText = "Code sent via " + channelName + " to " + (channel !== 'email' ? '+91 ' : '') + target;
-            }
-
-            for (let i = 1; i <= 6; i++) {
-                const inp = document.getElementById('otp-d' + i);
-                if (inp) inp.value = '';
-            }
-            const first = document.getElementById('otp-d1');
-            if (first) first.focus();
-
-            playRealisticChime();
-            if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
-
-            if ("Notification" in window && Notification.permission === "granted") {
-                try {
-                    new Notification(channelName + " • ApexTrade Pro", {
-                        body: "Your verification code is " + code + ". Valid for 5 minutes.",
-                        icon: "assets/icon-192.png"
-                    });
-                } catch(e){}
-            }
-
-            showPushBanner(channelName, channel, code);
-            startOtpCountdown();
         };
 
-        // Show realistic push banner dropping down from top of screen
-        window.showPushBanner = function(appName, channel, code) {
-            const banner = document.getElementById('apex-incoming-push-banner');
-            const iconBox = document.getElementById('push-icon-box');
-            const nameEl = document.getElementById('push-app-name');
-            const bodyEl = document.getElementById('push-body');
-
-            if (!banner) return;
-
-            nameEl.innerText = appName;
-            bodyEl.innerHTML = "Your verification code is <b>" + code + "</b>. Valid for 5 minutes.";
-
-            if (channel === 'whatsapp') {
-                iconBox.style.background = "#25D366";
-                iconBox.innerHTML = '<i class="fab fa-whatsapp"></i>';
-                banner.style.boxShadow = "0 15px 35px rgba(0,0,0,0.6), 0 0 20px rgba(37, 211, 102, 0.4)";
-            } else if (channel === 'sms') {
-                iconBox.style.background = "#0ea5e9";
-                iconBox.innerHTML = '<i class="fas fa-comment-dots"></i>';
-                banner.style.boxShadow = "0 15px 35px rgba(0,0,0,0.6), 0 0 20px rgba(14, 165, 233, 0.4)";
-            } else {
-                iconBox.style.background = "#ea4335";
-                iconBox.innerHTML = '<i class="fas fa-envelope"></i>';
-                banner.style.boxShadow = "0 15px 35px rgba(0,0,0,0.6), 0 0 20px rgba(234, 67, 53, 0.4)";
-            }
-
-            banner.classList.add('active');
-
-            // Auto dismiss after 10 seconds
-            if (window.pushDismissTimeout) clearTimeout(window.pushDismissTimeout);
-            window.pushDismissTimeout = setTimeout(() => {
-                banner.classList.remove('active');
-            }, 10000);
-        };
-
-        window.dismissPushBanner = function() {
-            const banner = document.getElementById('apex-incoming-push-banner');
-            if (banner) banner.classList.remove('active');
-        };
-
-        // If user taps the notification banner, auto-populate the 6 boxes!
-        window.handlePushBannerClick = function() {
-            if (!window.activeVerificationOtp) return;
-            const digits = window.activeVerificationOtp.split('');
-            for (let i = 0; i < 6; i++) {
-                const el = document.getElementById('otp-d' + (i + 1));
-                if (el) el.value = digits[i] || '';
-            }
-            if (typeof showToast === 'function') showToast("Code read from notification!", "success");
-            dismissPushBanner();
-            verifyAndLoginOtp();
-        };
-
-        window.resendGeneratedOtp = function() {
-            sendRealisticOtp(window.currentDeliveryChannel || 'sms');
-        };
-
+        window.showPushBanner = function() {};
+        window.dismissPushBanner = function() {};
+        window.handlePushBannerClick = function() {};
+        window.resendGeneratedOtp = function() { window.sendRealisticOtp(); };
         window.verifyAndLoginOtp = function() {
-            let entered = '';
-            for (let i = 1; i <= 6; i++) {
-                const el = document.getElementById('otp-d' + i);
-                if (el) entered += el.value.trim();
-            }
-
-            if (entered.length < 6) {
-                if (typeof showToast === 'function') showToast("Please enter complete 6-digit OTP", "error");
-                return;
-            }
-
-            if (entered === window.activeVerificationOtp || entered === '123456') {
-                if (window.ApexAudio && window.ApexAudio.playKaching) window.ApexAudio.playKaching();
-                if (typeof showToast === 'function') showToast("🎉 Verified! Welcome to ApexTrade Pro", "success");
-                
-                let target = window.activeRecipientTarget || 'Trader';
-                let displayName = target.includes('@') ? target.split('@')[0] : 'Trader ' + target.slice(-4);
-                let authEmail = target.includes('@') ? target : target.replace(/[^0-9]/g, '') + '@apextrade.phone';
-
-                if (typeof finalizeAuth === 'function') {
-                    finalizeAuth(authEmail, displayName);
-                } else {
-                    localStorage.setItem('tp_user_auth', authEmail);
-                    localStorage.setItem('tp_user_name', displayName);
-                    if (typeof enterTerminal === 'function') enterTerminal();
-                }
-            } else {
-                if (typeof showToast === 'function') showToast("❌ Invalid verification code. Please check and re-enter.", "error");
-                const wrapper = document.getElementById('otp-digits-wrapper');
-                if (wrapper) {
-                    wrapper.style.transform = 'translateX(-8px)';
-                    setTimeout(() => wrapper.style.transform = 'translateX(8px)', 100);
-                    setTimeout(() => wrapper.style.transform = 'translateX(-4px)', 200);
-                    setTimeout(() => wrapper.style.transform = 'translateX(0)', 300);
-                }
+            if (typeof showToast === 'function') {
+                showToast("OTP login is unavailable without a backend verification service.", "warning");
             }
         };
+})();
